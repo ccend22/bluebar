@@ -1,10 +1,14 @@
 import React, { useEffect, useId } from "react";
 
 // BlueBar's mark: the "b." drawn once, white on whatever tile holds it.
+// BlueBar's mark: the blue line folding into a "b", the navy bar over it, straight on the page
+// (no tile). On a dark page set --mark-bar to a light colour, or the navy bar disappears.
 export const BrandMark = () => (
-  <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
-    <g fill="none" stroke="currentColor" strokeWidth="11" strokeLinecap="round"><path d="M26.5 25.5V57" /><circle cx="42" cy="57" r="15.5" /></g>
-    <circle cx="73" cy="72" r="6" fill="currentColor" />
+  <svg viewBox="-12 -12 344 344" width="100%" height="100%" aria-hidden="true">
+    <g fill="none" strokeWidth="46" strokeLinecap="round" strokeLinejoin="round">
+      <path stroke="#4a89d7" d="M23 23V262a35 35 0 0 0 35 35H262a35 35 0 0 0 35-35V150a35 35 0 0 0-35-35H150a35 35 0 0 0-35 35V170a35 35 0 0 0 35 35H207" />
+      <path style={{ stroke: "var(--mark-bar, #0e1b3d)" }} d="M160 23H297" />
+    </g>
   </svg>
 );
 

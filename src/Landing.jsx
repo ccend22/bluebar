@@ -336,7 +336,7 @@ export function Landing() {
 
         <section className="lp-parts" aria-label={t("What BlueBar covers", "Çfarë mbulon BlueBar")}>
           <div className="lp-wrap">
-            <nav className="lp-chips">{[...FEATURES.map((f) => [`#${f.id}`, f.tab]), ["#zeri", t("By voice", "Me zë")], ["#edhe", t("Online menu", "Menuja online")]].map(([h, l]) => <a key={h} href={h}>{l}</a>)}</nav>
+            <nav className="lp-chips">{[...FEATURES.map((f) => [f.id === "porosia" ? "#zeri" : `#${f.id}`, f.tab]), ["#edhe", t("Online menu", "Menuja online")]].map(([h, l]) => <a key={h} href={h}>{l}</a>)}</nav>
             <p>{t("Every screen on this page is real, from Bar Aurora, our sample venue.", "Çdo ekran në këtë faqe është i vërtetë, nga Bar Aurora, lokali ynë shembull.")}</p>
           </div>
         </section>

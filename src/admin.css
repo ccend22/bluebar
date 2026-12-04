@@ -153,7 +153,7 @@
 .sa-login-card p { margin: 0 0 8px; color: var(--sa-muted); }
 .sa-login-card .sa-form { width: 100%; text-align: left; }
 .sa-login-card .sa-primary { width: 100%; height: 40px; }
-.sa-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #0867c9; color: #fff; font: 800 26px/1 -apple-system, system-ui, sans-serif; }
+.sa-mark { display: grid; place-items: center; width: 52px; height: 52px; }
 
 @media (max-width: 1100px) {
   .sa-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

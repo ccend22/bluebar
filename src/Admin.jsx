@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "./components.jsx";
+import { BrandMark, Icon } from "./components.jsx";
 import { ConfirmProvider, useConfirm } from "./ConfirmDialog.jsx";
 import { money } from "./domain.js";
 import "./admin.css";
@@ -110,7 +110,7 @@ function AdminLogin({ onIn }) {
   return (
     <div className="sa-page sa-login">
       <section className="sa-card sa-login-card">
-        <span className="sa-mark" aria-hidden="true">b.</span>
+        <span className="sa-mark" aria-hidden="true"><BrandMark /></span>
         <h1>BlueBar Admin</h1>
         <p>Vetëm për ekipin e BlueSquare.</p>
         <form className="sa-form" onSubmit={submit}>

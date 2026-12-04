@@ -32,6 +32,7 @@ html:has(.lp-salla[data-theme="dark"]) { background: #0d1c26; scrollbar-color: #
   background: var(--paper);
 }
 .lp.lp-salla[data-theme="dark"] {
+  --mark-bar: #e8eef6;
   color-scheme: dark;
   --paper: #0d1c26;
   --surface: #132836;
@@ -184,24 +185,27 @@ html:has(.lp-salla[data-theme="dark"]) { background: #0d1c26; scrollbar-color: #
 /* Payments and reports, side by side. */
 .lp-duo { padding: clamp(24px, 4vw, 48px) 0 clamp(56px, 7vw, 96px); }
 .lp-duo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+/* The two cards share their rows, so both screens start at the same height whatever the text. */
+.lp-duo-card { grid-row: span 4; display: grid; grid-template-rows: subgrid; row-gap: 0; }
 .lp-duo-card { display: flex; flex-direction: column; overflow: hidden; padding: 28px 28px 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); scroll-margin-top: 80px; }
 .lp.lp-salla .lp-duo-card h3 { font: 700 clamp(22px, 2vw, 26px)/1.15 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
 .lp.lp-salla .lp-duo-card p:not(.lp-eyebrow) { margin: 10px 0 24px; color: var(--muted); font-size: 15.5px; }
-.lp-duo-card img { display: block; width: calc(100% + 28px); max-width: none; height: auto; margin: auto -28px 0 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-top-left-radius: 12px; }
-.lp-duo-card .lp-eyebrow { align-self: flex-start; }
+.lp-duo-card img { display: block; width: calc(100% + 28px); max-width: none; height: auto; aspect-ratio: 2352 / 1656; object-fit: cover; object-position: left top; margin: 0 -28px 0 0; align-self: end; border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-top-left-radius: 12px; }
+.lp.lp-salla .lp-duo-card .lp-eyebrow { justify-self: start; width: fit-content; }
 
 /* Also included: six cards. */
-.lp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; }
-.lp-grid div { padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.lp-grid dt { display: grid; justify-items: start; gap: 16px; font: 700 19px/1.2 var(--display); letter-spacing: -0.02em; color: var(--ink); }
-.lp-grid dt svg { width: 40px; height: 40px; padding: 10px; border-radius: 11px; background: var(--blue-soft); color: var(--accent-ink); }
-.lp-grid dd { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+/* A ruled list, like lines on a slip: a hairline over each, the icon beside its name. */
+.lp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; margin: 44px 0 0; }
+.lp-grid div { padding: 22px 0 26px; border-top: 1px solid var(--line); }
+.lp-grid dt { display: flex; align-items: center; gap: 10px; font: 700 19px/1.2 var(--display); letter-spacing: -0.02em; color: var(--ink); }
+.lp-grid dt svg { flex: none; width: 20px; height: 20px; color: var(--accent-ink); }
+.lp-grid dd { max-width: 36ch; margin: 8px 0 0 30px; color: var(--muted); font-size: 15px; }
 
 /* The way in: BlueBar's mark, one line, the two actions, three steps. */
 .lp-get { position: relative; overflow: hidden; padding: clamp(80px, 10vw, 136px) 0 clamp(64px, 8vw, 104px); border-top: 1px solid var(--line); text-align: center; scroll-margin-top: 64px; }
 .lp-get > :not(.lp-motif) { position: relative; }
 .lp-get > .lp-motif { top: 0; left: 50%; width: min(1100px, 120vw); height: auto; transform: translateX(-50%); -webkit-mask-image: radial-gradient(ellipse 55% 50% at 50% 30%, #000 5%, transparent 65%); mask-image: radial-gradient(ellipse 55% 50% at 50% 30%, #000 5%, transparent 65%); opacity: 0.6; }
-.lp-get-mark { display: grid; place-items: center; width: 80px; height: 80px; margin: 0 auto 28px; border-radius: 22px; background: var(--blue); color: #fff; font: 800 36px/1 var(--display); letter-spacing: -0.04em; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 18px 36px -16px rgba(8, 72, 140, 0.65); }
+.lp-get-mark { display: grid; place-items: center; width: 80px; height: 80px; margin: 0 auto 28px; border-radius: 22px; }
 .lp.lp-salla .lp-get h2 { max-width: 18ch; margin: 0 auto; font-size: clamp(36px, 4.6vw, 60px); line-height: 1.02; }
 .lp.lp-salla .lp-get .lp-sub { margin: 16px auto 0; }
 .lp-get .lp-actions { justify-content: center; margin-top: 30px; }
