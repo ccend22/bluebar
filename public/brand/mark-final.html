@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar Mark</title>
+<style>
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format("woff2"); font-weight: 100 900; }
+:root { --lb: #4a86d4; --nv: #0d1b3e; --app: #0867c9; --ink: #1d1d1f; --mute: #6e6e73; --line: #e5e5ea; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f5f7; color: var(--ink); font: 15px/1.5 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 64px 20px 120px; }
+.eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); margin: 0; }
+h1 { font: 700 48px/1.04 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.025em; margin: 10px 0 14px; }
+h2 { font: 600 28px/1.15 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.015em; margin: 0 0 8px; }
+.lede, .sec > p { color: var(--mute); font-size: 17px; max-width: 660px; margin: 0 0 28px; }
+.sec { background: #fff; border-radius: 28px; padding: 44px; margin-top: 28px; }
+.hero { background: #fff; border-radius: 32px; display: grid; place-items: center; padding: 72px 20px; margin-top: 36px; }
+.hero svg { width: min(300px, 60vw); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+@media (max-width: 760px) { .two, .three { grid-template-columns: 1fr; } .sec { padding: 28px; } h1 { font-size: 36px; } }
+.panel { background: #fafafc; border-radius: 20px; padding: 28px; display: grid; place-items: center; }
+.panel svg { width: 100%; max-width: 320px; overflow: visible; }
+.notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; align-content: center; }
+.notes b { display: block; font-weight: 600; }
+.notes span { color: var(--mute); font-size: 14px; }
+.app { border-radius: 22.37%; overflow: hidden; box-shadow: 0 1px 2px #0000000f, 0 10px 30px #0000000f; }
+.app svg { display: block; width: 100%; height: 100%; }
+.icons { display: flex; flex-wrap: wrap; gap: 28px; align-items: end; }
+.icons figure { margin: 0; text-align: center; font-size: 12px; color: var(--mute); }
+.icons figcaption { margin-top: 10px; }
+.wall { border-radius: 24px; padding: 34px; display: flex; gap: 26px; flex-wrap: wrap; align-items: end; }
+.wall.light { background: linear-gradient(160deg, #dfe9f7, #f4f1ec); }
+.wall.dark { background: linear-gradient(160deg, #10131c, #23293a); }
+.lock { display: flex; align-items: center; gap: 0; font: 800 44px/1 Archivo, sans-serif; letter-spacing: -.03em; }
+.lock svg { height: 44px; width: 44px; margin-right: 18px; }
+.lockbox { border-radius: 20px; padding: 36px; display: grid; place-items: start; gap: 30px; }
+.sw { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.sw div { border-radius: 16px; padding: 70px 16px 14px; font-size: 13px; }
+.sw b { display: block; font-size: 15px; }
+.sizes { display: flex; gap: 26px; align-items: end; flex-wrap: wrap; }
+.sizes figure { margin: 0; text-align: center; font-size: 12px; color: var(--mute); }
+.tab { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px 10px 0 0; padding: 8px 14px; font-size: 13px; }
+.dont { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.dont figure { margin: 0; background: #fafafc; border-radius: 16px; padding: 22px; text-align: center; font-size: 12px; color: var(--mute); position: relative; }
+.dont svg { width: 72px; height: 72px; }
+.dont figure::after { content: ""; position: absolute; left: 18px; right: 18px; top: 58px; border-top: 2px solid #ff3b30; transform: rotate(-12deg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">BlueBar · familja BlueSquare</p>
+  <h1>Një vijë.<br>Një b. Një familje.</h1>
+  <p class="lede">BlueBar nuk merr formë të re: flet gjuhën e BlueSquare. E njëjta trashësi vije, e njëjta hapësirë, i njëjti katror, dy ngjyrat e njëjta. B-ja është një vijë e vetme që zbret, mbyll barkun dhe kthehet brenda vetes, si qoshet e futura të BlueSquare. Dy vijat navy mbushin qoshen bosh, aty ku i ka edhe BlueSquare.</p>
+  <div class="hero" id="hero"></div>
+
+  <section class="sec">
+    <h2>Ndërtimi</h2>
+    <p>Rrjet 9 × 9. Vija = hapësira = 1 njësi, si te BlueSquare. Çdo element bie në rrjet.</p>
+    <div class="two">
+      <div class="panel" id="construct"></div>
+      <ul class="notes">
+        <li><b>Qoshe koncentrike</b><span>Qoshja e jashtme 1.25 njësi, e brendshme 0.25. Të dyja kanë të njëjtën qendër, ndaj vija ruan trashësinë kudo, si në ikonat e Apple.</span></li>
+        <li><b>Majat e vijave</b><span>Qoshe të buta 0.32 njësi, njësoj si vijat e BlueSquare. Jo kapsula të rrumbullakëta.</span></li>
+        <li><b>Hapësira 1 njësi kudo</b><span>Mes bishtit dhe barkut, mes vijave navy, mes grepit dhe murit. Një ritëm i vetëm.</span></li>
+        <li><b>Vijat navy nisin te kolona 4</b><span>Lënë ajër pranë bishtit që b-ja të lexohet si shkronjë, jo si "E" ose "≡".</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Madhësi të vogla</h2>
+    <p>Nën 32 px, grepi i brendshëm bëhet zhurmë. Për to ka një version në rrjet 5 × 5: barku i mbyllur, një vijë navy. E njëjta shenjë, më pak vija.</p>
+    <div class="sizes" id="sizes"></div>
+    <div style="margin-top:28px" id="tabs"></div>
+  </section>
+
+  <section class="sec">
+    <h2>Ikona e aplikacionit</h2>
+    <p>Shenja zë 60% të pllakës, në qendër. Sistemi vendos vetë maskën; skedarët eksportohen pa qoshe.</p>
+    <div class="wall light" id="wallL"></div>
+    <div class="wall dark" id="wallD" style="margin-top:16px"></div>
+  </section>
+
+  <section class="sec">
+    <h2>Me emrin</h2>
+    <p>Shenja ka lartësinë e shkronjave të mëdha plus pjesën poshtë. Hapësira deri te emri = 2 njësi.</p>
+    <div class="two">
+      <div class="lockbox" style="background:#fafafc" id="lockL"></div>
+      <div class="lockbox" style="background:var(--nv)" id="lockD"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Ngjyrat</h2>
+    <p>Të njëjtat me BlueSquare, plus bluja e aplikacionit.</p>
+    <div class="sw">
+      <div style="background:var(--lb);color:#fff"><b>BlueSquare Blue</b>#4A86D4 · vija e b-së</div>
+      <div style="background:var(--nv);color:#fff"><b>BlueSquare Navy</b>#0D1B3E · vijat</div>
+      <div style="background:var(--app);color:#fff"><b>BlueBar Blue</b>#0867C9 · pllaka e ikonës</div>
+      <div style="background:#fff;outline:1px solid var(--line)"><b>White</b>#FFFFFF · mbi blu</div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Mos</h2>
+    <p>Mos e ndrysho shenjën. Këto janë gabimet më të zakonshme.</p>
+    <div class="dont" id="dont"></div>
+  </section>
+</div>
+
+<script type="module">
+import { mark, markSVG, iconSVG, COLORS } from "./bluebar-mark.js";
+const $ = id => document.getElementById(id);
+$("hero").innerHTML = markSVG();
+
+// construction: grid + unit markers
+{
+  const m = mark(), n = 9;
+  let g = "";
+  for (let i = 0; i <= n; i++) g += `<path d="M${i - .5} -.5V${n - .5}M-.5 ${i - .5}H${n - .5}" stroke="#0d1b3e" stroke-opacity=".08" stroke-width=".03"/>`;
+  const label = (x, y, t) => `<text x="${x}" y="${y}" font-size=".34" fill="#ff3b30" font-family="-apple-system,system-ui" text-anchor="middle">${t}</text>`;
+  const tick = d => `<path d="${d}" stroke="#ff3b30" stroke-width=".03" fill="none"/>`;
+  g += m.body;
+  g += `<circle cx="7.25" cy="7.25" r="1.25" fill="none" stroke="#ff3b30" stroke-width=".03" stroke-dasharray=".1 .08"/>`;
+  g += tick("M-.5 9H.5M-.5 8.85V9.15M.5 8.85V9.15") + label(0, 9.55, "1");
+  g += tick("M.5 9H1.5M1.5 8.85V9.15") + label(1, 9.55, "1");
+  g += tick("M-1 -.5V8.5M-1.15 -.5H-.85M-1.15 8.5H-.85") + `<text x="-1.35" y="4.1" font-size=".34" fill="#ff3b30" font-family="-apple-system,system-ui" text-anchor="middle" transform="rotate(-90 -1.35 4)">9</text>`;
+  $("construct").innerHTML = `<svg viewBox="-1.8 -0.8 10.6 10.8">${g}</svg>`;
+}
+
+// sizes: full above 32 px, small at and below
+$("sizes").innerHTML = [[128, 0], [64, 0], [48, 0], [32, 1], [24, 1], [16, 1]].map(([s, sm]) =>
+  `<figure><div class="app" style="width:${s}px;height:${s}px">${iconSVG({ small: !!sm })}</div><figcaption>${s} px${sm ? " · 5×5" : ""}</figcaption></figure>`).join("");
+$("tabs").innerHTML = `<span class="tab">${markSVG({ small: true }, 'width="16" height="16"')} BlueBar</span>&nbsp;<span class="tab" style="background:#202124;color:#e8eaed;border-color:#3c4043">${markSVG({ small: true, light: COLORS.light, navy: "#e8eaed" }, 'width="16" height="16"')} BlueBar</span>`;
+
+// app icon on wallpapers: default, navy, dark mode, tinted (mono)
+const icons = [
+  ["Kryesore", iconSVG()],
+  ["Navy", iconSVG({ bg: COLORS.navy, light: COLORS.light, navy: COLORS.white })],
+  ["Dark", iconSVG({ bg: "#0b0f19", light: COLORS.light, navy: "#ffffff" })],
+  ["Tinted", iconSVG({ bg: "#1c1c1e", light: "#ffffff", navy: "#ffffffaa" })],
+];
+const wall = icons.map(([n, svg]) => `<figure style="margin:0;text-align:center;font-size:12px"><div class="app" style="width:96px;height:96px">${svg}</div><figcaption style="margin-top:10px;opacity:.7">${n}</figcaption></figure>`).join("");
+$("wallL").innerHTML = wall; $("wallD").innerHTML = wall.replaceAll('opacity:.7', 'opacity:.7;color:#fff');
+
+$("lockL").innerHTML = `<div class="lock" style="color:${COLORS.navy}">${markSVG()}BlueBar</div><div class="lock" style="color:${COLORS.navy};font-size:28px">${markSVG({}, 'style="width:28px;height:28px;margin-right:12px"')}BlueBar</div>`;
+$("lockD").innerHTML = `<div class="lock" style="color:#fff">${markSVG({ navy: "#fff" })}BlueBar</div><div class="lock" style="color:#fff;font-size:28px">${markSVG({ navy: "#fff" }, 'style="width:28px;height:28px;margin-right:12px"')}BlueBar</div>`;
+
+$("dont").innerHTML = [
+  ["Mos e shtrembëro", `transform="scale(1.4 1)" transform-origin="4 4"`],
+  ["Mos e rrotullo", `transform="rotate(-15 4 4)"`],
+  ["Mos ndërro ngjyrat", "", { light: COLORS.navy, navy: COLORS.light }],
+  ["Mos shto hije", `filter="drop-shadow(.3px .4px .2px #0008)"`],
+].map(([t, tr, c]) => `<figure><svg viewBox="-1.5 -1.5 11 11"><g ${tr}>${mark(c).body}</g></svg><figcaption>${t}</figcaption></figure>`).join("");
+</script>
+</body>
+</html>

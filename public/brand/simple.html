@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar Simple</title>
+<style>
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format("woff2"); font-weight: 100 900; }
+body { margin: 0; background: #f5f5f7; color: #1d1d1f; font: 15px/1.5 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 56px 20px 96px; }
+h1 { font: 700 40px/1.1 -apple-system, system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 8px; }
+.lede { color: #6e6e73; font-size: 17px; margin: 0 0 32px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+.card { background: #fff; border-radius: 24px; padding: 28px; }
+.card h2 { font: 600 19px -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+.card p { color: #6e6e73; font-size: 13px; margin: 0 0 22px; min-height: 40px; }
+.hero { display: grid; place-items: center; height: 220px; }
+.hero svg { width: 160px; height: 160px; }
+.icons { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 18px; }
+.app { border-radius: 22.37%; overflow: hidden; box-shadow: 0 1px 2px #0000000f, 0 6px 18px #00000012; }
+.app svg { display: block; width: 100%; height: 100%; }
+.lock { display: flex; align-items: center; gap: 12px; margin-top: 22px; font: 800 28px Archivo, sans-serif; letter-spacing: -.03em; color: #0d1b3e; }
+.lock svg { width: 28px; height: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Më e thjeshtë.</h1>
+  <p class="lede">E njëjta ide, më pak vija. B-ja me bark të mbyllur dhe vijat navy të BlueSquare sipër.</p>
+  <div class="grid" id="g"></div>
+</div>
+<script type="module">
+import { markSVG, iconSVG, SIMPLE, COLORS } from "./bluebar-mark.js";
+const opts = [
+  ["Para", "Me grepin brenda barkut.", {}],
+  ["Dy vija", "Barku i mbyllur, dy vija navy.", { geo: SIMPLE.two }],
+  ["Një vijë", "Më e thjeshta: b dhe një vijë navy.", { geo: SIMPLE.one }],
+];
+document.getElementById("g").innerHTML = opts.map(([n, d, o]) => `<section class="card"><h2>${n}</h2><p>${d}</p>
+  <div class="hero">${markSVG(o)}</div>
+  <div class="icons">${[96, 60, 32, 20].map(s => `<div class="app" style="width:${s}px;height:${s}px">${iconSVG(o)}</div>`).join("")}
+    <div class="app" style="width:60px;height:60px">${iconSVG({ ...o, bg: COLORS.navy, light: COLORS.light, navy: COLORS.white })}</div></div>
+  <div class="lock">${markSVG(o)}BlueBar</div></section>`).join("");
+</script>
+</body>
+</html>

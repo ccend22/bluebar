@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0c0d">
+  <title>BlueBar Vision · Etiketimi</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="./index.html"><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M8 7h7a4 4 0 0 1 2.5 7A4 4 0 0 1 15 21H8V7Zm4 3v3h3a1.5 1.5 0 0 0 0-3h-3Zm0 6v2h3a1 1 0 0 0 0-2h-3Z" fill="#0b0c0d"/></svg>BlueBar <b>Vision</b></a>
+    <div class="status"><span class="pill">Etiketimi për trajnim</span><span id="where" class="meta"></span></div>
+    <dl class="stats"><div><dt>Të kontrolluara</dt><dd id="done">—</dd></div><div><dt>Synimi</dt><dd>300+</dd></div></dl>
+  </header>
+
+  <main class="console">
+    <section class="screen" aria-label="Kuadri">
+      <div class="viewport">
+        <div class="stage" id="stage" style="--ratio: 16 / 9">
+          <img id="frame" alt="">
+          <canvas id="overlay" aria-label="Kutitë e kuadrit"></canvas>
+          <p id="notice" class="notice" role="status"></p>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="group"><button id="prev">← Para</button><button id="next">Pas →</button></div>
+        <div class="group"><button id="remove" disabled>Fshi kutinë</button></div>
+        <div class="group end"><button id="ok" class="primary">Saktë → tjetri</button></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Lloji i kutisë së re</h2>
+        <div id="classes" class="keys" role="group" aria-label="Lloji"></div>
+        <label class="panel-note">Çdo gjë tjetër (80 lloje)<select id="any"></select></label>
+        <h2>Si</h2>
+        <ol class="panel-note steps">
+          <li>Kutitë i ka propozuar modeli. Kliko një kuti të gabuar dhe fshije (<kbd>Del</kbd>), ose ndrysho llojin me <kbd>1</kbd>–<kbd>9</kbd>.</li>
+          <li>Tërhiq mbi pamje për një kuti që mungon: çdo person dhe çdo send që njihet (karrige, gotë, telefon, laptop…). Një gjë pa kuti e mëson modelin që aty s'ka asgjë.</li>
+          <li>Kur kuadri është i saktë: <kbd>Enter</kbd>. Kuadrot e paqarta kapërceji me <kbd>→</kbd>: përdoren vetëm të kontrolluarat.</li>
+        </ol>
+        <p class="panel-note warn">Kuadrot tregojnë klientë: ruhen vetëm në këtë Mac (vision-data.nosync) dhe kjo faqe hapet vetëm këtu.</p>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="./label.js"></script>
+</body>
+</html>

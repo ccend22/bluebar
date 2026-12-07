@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar Monogram</title>
+<style>
+body { margin: 0; padding: 32px 16px 64px; background: #eef0f4; font: 14px/1.4 -apple-system, system-ui, sans-serif; color: #0d1b3e; }
+h1 { max-width: 1100px; margin: 0 auto 6px; font-size: 22px; }
+p { max-width: 1100px; margin: 0 auto 22px; color: #5a6680; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto 16px; }
+.tile { border-radius: 18px; padding: 22px; display: grid; place-items: center; gap: 10px; }
+.tile svg { width: 100%; max-width: 190px; height: auto; }
+.small { display: flex; gap: 10px; align-items: end; }
+.small svg { width: auto; }
+.black { background: #000; --ink: #fff; --acc: #fff; color: #fff; }
+.navy { background: #0d1b3e; --ink: #fff; --acc: #4a86d4; color: #fff; }
+.white { background: #fff; --ink: #0d1b3e; --acc: #4a86d4; }
+.blue { background: #0867c9; --ink: #fff; --acc: #0d1b3e; color: #fff; }
+.cap { font-size: 12px; opacity: .7; }
+</style>
+</head>
+<body>
+<h1>Emblema BlueBar në kornizë kapsule</h1>
+<p>Si referenca: kornizë e trashë dhe një figurë e ndërtuar nga copa gjeometrike: vijat e BlueSquare, b-ja me pikë dhe gjysmërrathë.</p>
+<div id="out"></div>
+<script>
+// 200×300 box. --ink = main colour, --acc = BlueSquare blue accent.
+const I = "var(--ink)", A = "var(--acc)";
+const frame = `<rect x="22" y="14" width="156" height="272" rx="78" fill="none" stroke="${I}" stroke-width="10"/>`;
+const bar = (x1, y1, x2, y2, c = I, w = 11) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const dia = (x, y, s, c = I) => `<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.5" fill="${c}" transform="rotate(45 ${x} ${y})"/>`;
+const ring = (cx, cy, r, c = I, w = 11) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+// half disc: dir "r" bulges right of the x line, "d" bulges down from the y line
+const half = (cx, cy, r, dir, c = I) => dir === "r"
+  ? `<path d="M${cx} ${cy - r}A${r} ${r} 0 0 1 ${cx} ${cy + r}Z" fill="${c}"/>`
+  : `<path d="M${cx - r} ${cy}A${r} ${r} 0 0 0 ${cx + r} ${cy}Z" fill="${c}"/>`;
+const arc = (d, c = I, w = 11) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+
+// b+bar at emblem scale: stem x58–72 (from y top), bowl centre (85,130) r20, stroke 14; bar = short rounded rect.
+const rr = (x, y, w, h, c = I, r = 4) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
+const bMark = (dy = 0, top = 60) => `<g transform="translate(0 ${dy})">` + rr(58, top, 14, 130 - top) + ring(85, 130, 20, I, 14) + `</g>`;
+// BlueSquare's bottom half in miniature: navy stack left, nested Γ right
+const bsBase = (y, c = A) => rr(58, y, 18, 8, c, 2.5) + rr(58, y + 14, 18, 8, c, 2.5) + rr(58, y + 28, 18, 8, c, 2.5) +
+  rr(84, y, 58, 8, c, 2.5) + rr(84, y, 8, 36, c, 2.5) + rr(100, y + 14, 42, 8, c, 2.5) + rr(100, y + 14, 8, 22, c, 2.5) + rr(116, y + 28, 26, 8, c, 2.5);
+const marksNew = [
+  { name: "Z1 · b + bar, mbi BlueSquare", why: "Lart: b-ja e BlueBar dhe vija e saj (bar). Mes: banaku, vija e gjatë e BlueSquare. Poshtë: gjysma e BlueSquare si themel. Lexohet: BlueBar qëndron mbi BlueSquare.", art:
+    bMark(0) + rr(120, 143, 22, 14, A) + rr(50, 176, 100, 14, A) + bsBase(204) },
+  { name: "Z2 · Vetëm b + bar", why: "Shenja Y1 e madhe brenda kapsulës. Kapsula = dera me hark e barit. Më e pastra nga të gjitha.", art:
+    bMark(30) + rr(120, 173, 22, 14, A) },
+  { name: "Z3 · b mbi banak, mbi BlueSquare", why: "Vija e b-së zgjatet dhe bëhet vetë banaku ku qëndron b-ja; poshtë themeli BlueSquare.", art:
+    bMark(6) + rr(52, 172, 96, 14, A) + bsBase(202) },
+];
+const marks = [
+  { name: "T1 · Totemi", why: "Nga lart poshtë: pika si diamant, banaku, b. me bisht nga tri vija, shigjetat e BlueSquare.", art:
+    dia(100, 54, 13) +
+    bar(60, 84, 140, 84, A) + arc("M140 84A18 18 0 0 1 140 120", A) +
+    bar(68, 112, 88, 112) + bar(68, 128, 88, 128) + bar(68, 144, 88, 144) +
+    arc("M70 160V178") + ring(96, 180, 26) + dia(138, 200, 12) +
+    bar(66, 226, 134, 226, A) + bar(66, 226, 66, 252, A) + bar(84, 242, 134, 242, A) + bar(84, 242, 84, 252, A) },
+  { name: "T2 · B gjeometrike", why: "Shtylla = tri vija; barku i sipërm hark, i poshtmi gjysmëdisk blu; diamanti sipër.", art:
+    dia(128, 64, 14, A) +
+    bar(64, 78, 92, 78) + bar(64, 96, 92, 96) + bar(64, 114, 92, 114) +
+    bar(78, 134, 78, 224) + arc("M78 134H96A21 21 0 0 1 96 176H78") + half(96, 202, 24, "r", A) + bar(78, 178, 96, 178, A, 8) + bar(78, 226, 96, 226, A, 8) +
+    bar(62, 252, 138, 252) },
+  { name: "T3 · Gota", why: "Gotë koktej: bark gjysmëdisk, këmbë, bazë; diamanti si ulli; tri vija si flluska.", art:
+    dia(132, 62, 13, A) +
+    bar(56, 98, 144, 98) + half(100, 104, 40, "d", A) +
+    bar(100, 150, 100, 214) + bar(70, 222, 130, 222) +
+    bar(62, 66, 80, 66) + bar(62, 80, 86, 80) +
+    bar(64, 250, 136, 250, A) },
+  { name: "T4 · b. e madhe", why: "Një b. e vetme, e trashë: bishti tri vija, barku unazë, pika diamant; poshtë vija e BlueSquare.", art:
+    bar(62, 70, 98, 70) + bar(62, 92, 98, 92) + bar(62, 114, 98, 114) +
+    arc("M68 136V176") + ring(100, 178, 32, A, 13) + dia(150, 206, 14) +
+    bar(60, 246, 140, 246) },
+];
+
+const svg = (art, w) => `<svg viewBox="0 0 200 300"${w ? ` width="${w}" height="${w * 1.5}"` : ""} role="img" aria-label="BlueBar">${frame}${art}</svg>`;
+document.getElementById("out").innerHTML = [...marksNew, ...marks].map(m => `
+  <h1 style="font-size:17px;margin-top:22px">${m.name}</h1><p>${m.why}</p>
+  <div class="row">${["black", "navy", "white", "blue"].map(k => `<div class="tile ${k}">${svg(m.art)}<div class="small">${svg(m.art, 40)}${svg(m.art, 20)}</div></div>`).join("")}</div>`).join("");
+</script>
+</body>
+</html>

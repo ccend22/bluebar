@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0c0d">
+  <title>BlueBar Vision</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="../index.html" aria-label="BlueBar Vision, prototipi i parë"><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M8 7h7a4 4 0 0 1 2.5 7A4 4 0 0 1 15 21H8V7Zm4 3v3h3a1.5 1.5 0 0 0 0-3h-3Zm0 6v2h3a1 1 0 0 0 0-2h-3Z" fill="#0b0c0d"/></svg>BlueBar <b>Vision</b></a>
+    <div class="status"><span id="connection" class="pill unknown">Pa burim</span><span id="latency" class="meta">Analiza nuk ka nisur</span></div>
+    <dl class="stats" aria-label="Përmbledhja e sesionit">
+      <div><dt>Në pamje</dt><dd id="visible-count">—</dd></div>
+      <div><dt>Të parë</dt><dd id="seen-count">—</dd></div>
+      <div><dt>Te tavolinat</dt><dd id="seated-count">—</dd></div>
+      <div><dt>Hyrje / dalje</dt><dd><span id="in-count">—</span><i>/</i><span id="out-count">—</span></dd></div>
+      <div><dt>Staf brenda</dt><dd id="staff-count">—</dd></div>
+      <div><dt>Të lira</dt><dd><span id="free-count">—</span><i id="total-count"></i></dd></div>
+    </dl>
+    <button id="export" class="ghost">Eksporto ngjarjet</button>
+  </header>
+
+  <main class="console" id="console">
+    <section class="screen" aria-label="Pamja e sallës">
+      <div class="cams" id="cams" hidden aria-label="Kamerat IP: kliko njërën për ta analizuar"></div>
+      <div class="viewport">
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted aria-label="Pamja e kamerës ose videos"></video>
+          <img id="still" alt="Pamja e kamerës IP" hidden>
+          <canvas id="overlay" width="960" height="600" aria-label="Zonat e tavolinave, personat dhe vija e hyrjes"></canvas>
+          <div class="placeholder" id="placeholder">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="12" width="26" height="24" rx="4"/><path d="m33 20 9-5v18l-9-5"/></svg>
+            <h1>Salla, live.</h1>
+            <p>Hap kamerën për monitorim real, ose shiko simulimin pa leje kamere.</p>
+            <div class="placeholder-actions"><button class="primary" id="start-empty">Hap kamerën</button><button id="demo-empty">Shiko simulimin</button></div>
+          </div>
+          <span id="simulation-label" class="simulation-label" hidden>Simulim · pa kamerë</span>
+          <p id="notice" class="notice" role="status"></p>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="group"><button id="start" class="primary">Hap kamerën</button><button id="service" title="Shiko analizën që punon në sfond, edhe kur kjo faqe është e mbyllur">Shërbimi</button><button id="ip">Kamera IP</button><button id="upload">Video</button><input id="file" type="file" accept="video/*" hidden><button id="demo">Simulim</button><button id="stop" disabled>Ndalo</button></div>
+        <div class="group"><button id="draw" disabled>Vizato tavolinë</button><button id="scan" disabled>Gjej tavolinat</button><button id="mirror" disabled>Vizato pasqyrë</button><label class="toggle"><input type="checkbox" id="boxes" checked>Zbulimet</label><span class="legend" aria-label="Ngjyrat"><i class="swatch person"></i>Person<i class="swatch object"></i>Objekt</span></div>
+        <div class="group end"><button id="chat-toggle" aria-pressed="true" aria-controls="side">Paneli</button><button id="fullscreen" aria-pressed="false"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg>Ekran i plotë</button></div>
+      </div>
+    </section>
+
+    <aside class="side" id="side" aria-label="Paneli i monitorimit">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true"><span class="dot" aria-hidden="true"></span>Live</button>
+        <button role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="false" tabindex="-1">Stafi</button>
+        <button role="tab" id="tab-tables" aria-controls="panel-tables" aria-selected="false" tabindex="-1">Tavolinat<span id="attention-count" class="count" hidden></span></button>
+        <button role="tab" id="tab-assistant" aria-controls="panel-assistant" aria-selected="false" tabindex="-1">Rezervo</button>
+        <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Cilësimet</button>
+      </div>
+
+      <section class="panel live" id="panel-live" role="tabpanel" aria-labelledby="tab-live">
+        <div class="filters" role="group" aria-label="Filtro ngjarjet">
+          <button data-filter="all" aria-pressed="true">Të gjitha</button><button data-filter="person" aria-pressed="false">Persona</button><button data-filter="table" aria-pressed="false">Tavolina</button><button data-filter="system" aria-pressed="false">Sistemi</button>
+        </div>
+        <ol id="events" class="chat" role="log" aria-label="Ngjarjet live" data-filter="all"><li class="chat-empty">Ngjarjet shfaqen këtu sapo nis analiza.</li></ol>
+        <button id="jump" class="jump" hidden>Ngjarje të reja ↓</button>
+      </section>
+
+      <section class="panel" id="panel-staff" role="tabpanel" aria-labelledby="tab-staff" hidden>
+        <h2>Hyrje dhe dalje të stafit</h2>
+        <p class="panel-note">Regjistro fytyrën e stafit te Cilësimet dhe vendos vijën mbi hyrjen reale. Dalja nga pamja e kamerës nuk quhet dalje nga puna. Nëse fytyra konfirmohet pas kalimit të vijës, sistemi e lidh kalimin me stafin brenda 10 sekondave.</p>
+        <div id="staff-list" class="staff-list" aria-live="polite">Ende pa hyrje ose dalje të stafit të njohur.</div>
+      </section>
+
+      <section class="panel" id="panel-tables" role="tabpanel" aria-labelledby="tab-tables" hidden>
+        <p class="panel-note"><span id="table-caption">0 tavolina</span> · “E lirë” është vlerësim i pamjes; pas çdo vizite kërkohet konfirmim pastrimi.</p>
+        <div id="tables"><div class="empty"><h3>Vendos hartën e sallës.</h3><p>Vizato tavolinat mbi pamje ose përdor “Gjej tavolinat”.</p></div></div>
+      </section>
+
+      <section class="panel" id="panel-assistant" role="tabpanel" aria-labelledby="tab-assistant" hidden>
+        <h2>Disponueshmëria për Assistant</h2>
+        <p class="panel-note">Çfarë do të ofronte sistemi <strong>tani</strong>. Provë lokale: pa klientë dhe pa rezervime reale.</p>
+        <form id="availability-form" class="inline-form"><label for="party">Persona</label><input id="party" type="number" min="1" max="20" value="4" required><button class="primary" type="submit">Kontrollo</button></form>
+        <div id="availability-result" class="availability-result" role="status">Tavolinat e panjohura, të zëna ose për pastrim nuk ofrohen.</div>
+        <div id="holds"></div>
+        <p class="panel-note">Bllokimet e provës zgjasin 2 minuta dhe vlejnë vetëm në këtë skedë.</p>
+      </section>
+
+      <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <h2>Burimi dhe analiza</h2>
+        <div class="fields">
+          <label>Analiza<select id="engine"><option value="auto">Automatike · Mac nëse është gati</option><option value="lite">Në shfletues · Lite2</option><option value="mac">Në Mac · RF-DETR</option></select></label>
+          <label>Kamera<select id="camera"><option value="">Kamera e parazgjedhur</option></select></label>
+          <label>Pragu i zbulimit<select id="sensitivity"><option value="0.25">0.25 · më shumë zbulime</option><option value="0.35" selected>0.35 · e balancuar</option><option value="0.5">0.50 · më pak zbulime</option></select></label>
+          <label>Ritmi i analizës<select id="rate"><option value="500">Kursim · deri 2 kuadro/s</option><option value="200" selected>Balancuar · deri 5 kuadro/s</option><option value="100">Hyrje · deri 10 kuadro/s</option></select></label>
+          <label>Kujtesë për shërbim<select id="wait"><option value="20">20 sekonda · provë</option><option value="60">1 minutë</option><option value="300" selected>5 minuta</option></select></label>
+          <label>Kamera për shërbimin në sfond<select id="service-camera"><option value="0">Kamera 1</option><option value="1">Kamera 2</option><option value="2">Kamera 3</option><option value="3">Kamera 4</option><option value="4">Kamera 5</option><option value="5">Kamera 6</option><option value="6">Kamera 7</option><option value="7">Kamera 8</option></select></label>
+        </div>
+        <p class="panel-note">Ndalo analizën para se të ndryshosh kamerën ose motorin. Pamja nuk ruhet; nuk përdoret audio.</p>
+
+        <form id="ip-form"><h2>Kamera IP (Wi-Fi / kabllo rrjeti)</h2>
+          <p class="panel-note">Kamera duhet të jetë në të njëjtin rrjet me këtë Mac. Shkruaj adresën RTSP me përdoruesin dhe fjalëkalimin e kamerës: ruhet vetëm në këtë Mac dhe nuk shfaqet më. Pastaj shtyp “Kamera IP” poshtë pamjes, ose “Shërbimi” kur analiza punon në sfond. Për shërbimin me kamerë USB shkruaj numrin e saj (0, 1…).</p>
+          <div class="fields"><label>Kamera<select id="ip-slot"><option value="0">Kamera 1</option><option value="1">Kamera 2</option><option value="2">Kamera 3</option><option value="3">Kamera 4</option><option value="4">Kamera 5</option><option value="5">Kamera 6</option><option value="6">Kamera 7</option><option value="7">Kamera 8</option></select></label><label>Adresa RTSP<input id="ip-url" type="password" autocomplete="off" spellcheck="false" placeholder="rtsp://admin:fjalëkalimi@192.168.1.64:554/… ose 0"></label></div>
+          <p class="panel-note">Për një kanal tjetër të regjistruesit të Kamerës 1 shkruaj vetëm <b>kanal 2</b>, <b>kanal 3</b>…: fjalëkalimi merret nga Kamera 1.</p>
+          <details class="panel-note brands"><summary>Adresa sipas markës</summary>
+            <dl>
+              <dt>Hikvision</dt><dd>rtsp://admin:FJALËKALIMI@IP:554/Streaming/Channels/102</dd>
+              <dt>Dahua (aplikacioni DMSS) · Imou</dt><dd>rtsp://admin:FJALËKALIMI@IP:554/cam/realmonitor?channel=1&amp;subtype=1 · channel = numri i kamerës te regjistruesi</dd>
+              <dt>Reolink</dt><dd>rtsp://admin:FJALËKALIMI@IP:554/h264Preview_01_sub</dd>
+              <dt>Tapo</dt><dd>rtsp://PËRDORUESI:FJALËKALIMI@IP:554/stream2 · llogaria e kamerës nga aplikacioni Tapo</dd>
+              <dt>Ezviz</dt><dd>rtsp://admin:KODI-I-VERIFIKIMIT@IP:554/h264/ch1/sub/av_stream · kodi në etiketën e kamerës</dd>
+            </dl>
+            IP-në e kamerës e gjen në aplikacionin e saj (Info e pajisjes) ose në ruterin.
+          </details>
+          <div class="actions"><button type="submit" class="primary">Ruaj kamerën</button><button type="button" id="ip-forget">Hiq</button><span id="ip-state" class="panel-note"></span></div>
+        </form>
+
+        <form id="gate-form"><h2>Vija e hyrjes</h2>
+          <p class="panel-note">Numëron kalimet e plota përmes vijës. “Hyrje” është ana nga shigjeta. Përfshin edhe stafin.</p>
+          <div class="fields">
+            <label>Orientimi<select id="gate-axis"><option value="x">Vertikale</option><option value="y">Horizontale</option></select></label>
+            <label>Drejtimi i hyrjes<select id="gate-direction"><option value="-1">Majtas / lart</option><option value="1">Djathtas / poshtë</option></select></label>
+            <label>Pozicioni %<input id="gate-position" type="number" min="5" max="95" value="86" required></label>
+            <label>Fillimi %<input id="gate-start" type="number" min="0" max="95" value="10" required></label>
+            <label>Fundi %<input id="gate-end" type="number" min="5" max="100" value="90" required></label>
+          </div>
+          <div class="actions"><button type="submit" class="primary">Aktivizo vijën</button><button type="button" id="gate-disable">Çaktivizo</button><button type="button" id="reset-counts">Rinis numërimin</button></div>
+        </form>
+
+        <form id="face-form"><h2>Regjistro stafin</h2>
+          <p class="panel-note">Qëndro vetëm para kamerës (me RF-DETR në Mac) dhe shtyp “Regjistro”: merren 6 pamje. Emri lidhet me numrin e personit pas dy përputhjeve të njëpasnjëshme. Ruhet vetëm në këtë Mac dhe fshihet me një klik. Fytyrat e tjera krahasohen dhe hidhen menjëherë.</p>
+          <p class="panel-note warn">Regjistro vetëm veten ose dikë që pranon. Në lokal, njohja analizon fytyrat e të gjithëve në pamje: pyet një jurist para përdorimit me klientë.</p>
+          <div class="inline-form"><label for="face-name">Emri</label><input id="face-name" maxlength="30" required placeholder="p.sh. Endi"><button id="face-submit" class="primary" type="submit">Regjistro</button></div>
+          <div id="faces" class="faces panel-note"></div>
+        </form>
+
+        <form id="mirror-form"><h2>Pasqyrat dhe xhamat</h2>
+          <p class="panel-note">Një pasqyrë ose xham e tregon një person dy herë. Shëno pasqyrën me “Vizato pasqyrë”: kush shihet tërësisht brenda saj nuk numërohet. Personi i vërtetë para saj del jashtë kufijve dhe numërohet.</p>
+          <div class="actions"><span id="mirror-count" class="panel-note"></span><button type="button" id="mirror-clear">Hiq pasqyrat</button></div>
+        </form>
+
+        <form id="zone-form"><h2>Tavolinë me koordinata</h2>
+          <p class="panel-note">Përqindje nga cepi i sipërm majtas. Përfshi edhe karriget.</p>
+          <div class="fields five">
+            <label>X %<input name="x" type="number" min="0" max="95" value="10" required></label><label>Y %<input name="y" type="number" min="0" max="95" value="10" required></label><label>Gjerësi %<input name="w" type="number" min="5" max="100" value="25" required></label><label>Lartësi %<input name="h" type="number" min="5" max="100" value="30" required></label><label>Vende<input name="seats" type="number" min="1" max="20" value="4" required></label>
+          </div>
+          <div class="actions"><button type="submit">Shto tavolinë</button></div>
+        </form>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

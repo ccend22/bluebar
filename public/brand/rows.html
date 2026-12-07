@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar Rows Mark</title>
+<style>
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format("woff2"); font-weight: 100 900; }
+body { margin: 0; padding: 32px 16px 64px; background: #eef0f4; font: 14px/1.4 -apple-system, system-ui, sans-serif; color: #0d1b3e; }
+h1, h2, p { max-width: 1100px; margin-inline: auto; }
+h1 { font: 800 24px Archivo, sans-serif; margin-bottom: 4px; }
+h2 { font: 700 17px Archivo, sans-serif; margin-top: 30px; margin-bottom: 2px; }
+p { color: #5a6680; margin-top: 0; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; max-width: 1100px; margin: 12px auto 0; }
+.tile { border-radius: 16px; padding: 22px; display: grid; place-items: center; gap: 14px; min-height: 150px; }
+.tile .big { width: 100%; max-width: 210px; height: auto; }
+.small { display: flex; gap: 10px; align-items: center; }
+.icon { display: grid; place-items: center; border-radius: 22%; }
+.lock { display: flex; align-items: center; gap: 10px; font: 800 26px Archivo, sans-serif; letter-spacing: -.02em; }
+.lock svg { height: 30px; width: auto; }
+.white { background: #fff; color: #0d1b3e; }
+.navy { background: #0d1b3e; color: #fff; }
+.blue { background: #0867c9; color: #fff; }
+</style>
+</head>
+<body>
+<h1>Rreshtat + b.</h1>
+<p>Sipas skicës: vijat dalin nga bishti i b-së, e para e theksuar. Me ngjyrat tona: blu e BlueSquare (#4a86d4), navy (#0d1b3e), blu e aplikacionit (#0867c9). Vijat kanë qoshet e buta të BlueSquare.</p>
+<div id="out"></div>
+<script>
+// Geometry: b is 72 tall (y 14–86); stem 12 wide; bowl ring r18 stroke 12; square dot 12. Bars span the same height.
+// n bars, bar length len; colours: hi = first bar, bars = the rest, b = letter, dot = full stop.
+function mark({ n = 5, len = 52, hi, bars, b, dot, dotBar = false }, h) {
+  const x0 = 8, xs = x0 + len, cy = 62, bh = n === 5 ? 8 : 11, pitch = (72 - bh) / (n - 1);
+  let r = "";
+  for (let i = 0; i < n; i++) r += `<rect x="${x0}" y="${14 + i * pitch}" width="${len - 3}" height="${bh}" rx="2.5" fill="${i ? bars : hi}"/>`;
+  r += `<rect x="${xs}" y="14" width="12" height="72" rx="2.5" fill="${b}"/>`;
+  r += `<circle cx="${xs + 24}" cy="${cy}" r="18" fill="none" stroke="${b}" stroke-width="12"/>`;
+  r += dotBar ? `<rect x="${xs + 52}" y="78" width="20" height="8" rx="2.5" fill="${dot}"/>` : `<rect x="${xs + 52}" y="74" width="12" height="12" rx="2.5" fill="${dot}"/>`;
+  const w = xs + (dotBar ? 72 : 64) + 8;
+  return `<svg viewBox="0 0 ${w} 100"${h ? ` height="${h}" width="${h * w / 100}"` : ` class="big"`} aria-hidden="true">${r}</svg>`;
+}
+const LB = "#4a86d4", NV = "#0d1b3e", W = "#fff", TINT = "#c9dbf3";
+// per variant: palettes for white / navy / blue backgrounds
+const variants = [
+  { name: "R1 · Si skica", why: "Vija e parë blu (rreshti i zgjedhur), të tjerat blu të zbehtë; b dhe pika navy.", geo: {},
+    pal: { white: { hi: LB, bars: TINT, b: NV, dot: NV }, navy: { hi: LB, bars: "#ffffff33", b: W, dot: W }, blue: { hi: NV, bars: "#ffffff66", b: W, dot: NV } } },
+  { name: "R2 · Ngjyrat e BlueSquare", why: "Vijat navy si rreshti i BlueSquare, e para blu; b navy, pika blu.", geo: {},
+    pal: { white: { hi: LB, bars: NV, b: NV, dot: LB }, navy: { hi: LB, bars: W, b: W, dot: LB }, blue: { hi: NV, bars: W, b: W, dot: NV } } },
+  { name: "R3 · Tri vija", why: "Si R2, por me tri vija: më e lexueshme si ikonë e vogël.", geo: { n: 3, len: 40 },
+    pal: { white: { hi: LB, bars: NV, b: NV, dot: LB }, navy: { hi: LB, bars: W, b: W, dot: LB }, blue: { hi: NV, bars: W, b: W, dot: NV } } },
+  { name: "R4 · Pika = vijë", why: "Si R1, por pika bëhet vijë e shkurtër: b + bar, si Y1.", geo: { dotBar: true },
+    pal: { white: { hi: LB, bars: TINT, b: NV, dot: LB }, navy: { hi: LB, bars: "#ffffff33", b: W, dot: LB }, blue: { hi: NV, bars: "#ffffff66", b: W, dot: NV } } },
+];
+document.getElementById("out").innerHTML = variants.map(v => `
+  <h2>${v.name}</h2><p>${v.why}</p>
+  <div class="row">${["white", "navy", "blue"].map(k => {
+    const o = { ...v.geo, ...v.pal[k] };
+    return `<div class="tile ${k}">${mark(o)}
+      <div class="small">${[56, 32, 18].map(s => `<div class="icon ${k === "white" ? "blue" : k}" style="width:${s}px;height:${s}px">${mark({ ...v.geo, ...v.pal[k === "white" ? "blue" : k] }, s * .5)}</div>`).join("")}</div>
+      <div class="lock">${mark(o, 30)}BlueBar</div></div>`;
+  }).join("")}</div>`).join("");
+</script>
+</body>
+</html>

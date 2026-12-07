@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar Mark</title>
+<style>
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format("woff2"); font-weight: 100 900; }
+:root { --lb: #4a86d4; --nv: #0d1b3e; --app: #0867c9; --ink: #1d1d1f; --mute: #6e6e73; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f5f7; color: var(--ink); font: 15px/1.5 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 56px 20px 96px; }
+.eyebrow { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 0; }
+h1 { font: 700 44px/1.05 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.02em; margin: 8px 0 12px; }
+.lede { font-size: 19px; color: var(--mute); max-width: 680px; margin: 0 0 40px; }
+.v { background: #fff; border-radius: 28px; padding: 36px; margin-bottom: 28px; }
+.v h2 { font: 600 24px/1.2 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.01em; margin: 0 0 6px; }
+.v p { color: var(--mute); margin: 0 0 28px; max-width: 640px; }
+.stage { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; }
+@media (max-width: 760px) { .stage { grid-template-columns: 1fr; } }
+.hero { aspect-ratio: 1; background: #fafafc; border-radius: 22px; display: grid; place-items: center; }
+.hero svg { width: 72%; height: auto; }
+.icons { display: flex; flex-wrap: wrap; gap: 18px; align-items: end; }
+.app { border-radius: 22.37%; display: grid; place-items: center; box-shadow: 0 1px 2px #0000000f, 0 8px 24px #0000000d; }
+.app svg { width: 62%; height: auto; }
+.app.blue { background: var(--app); } .app.navy { background: var(--nv); } .app.white { background: #fff; outline: 1px solid #e5e5ea; }
+.app.blk { background: #000; }
+.cap { font-size: 12px; color: var(--mute); text-align: center; margin-top: 6px; }
+.lock { display: flex; align-items: center; gap: 14px; margin-top: 26px; font: 800 34px Archivo, sans-serif; letter-spacing: -.025em; color: var(--nv); }
+.lock svg { width: 40px; height: 40px; }
+.lock.dark { background: var(--nv); color: #fff; padding: 18px 22px; border-radius: 16px; display: inline-flex; margin-left: 12px; }
+.fav { display: flex; gap: 14px; align-items: center; margin-top: 22px; color: var(--mute); font-size: 12px; }
+.fav span { display: inline-grid; place-items: center; background: #fff; border: 1px solid #e5e5ea; border-radius: 8px; padding: 6px 10px; gap: 6px; grid-auto-flow: column; }
+.ref { display: flex; gap: 16px; align-items: center; margin-bottom: 34px; color: var(--mute); font-size: 14px; }
+.ref svg { width: 64px; height: 64px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">BlueBar · nga familja BlueSquare</p>
+  <h1>Një b e vizatuar me<br>gramatikën e BlueSquare.</h1>
+  <p class="lede">Nuk kam shtuar asnjë formë të re. Rrjeti, trashësia e vijës, hapësira mes vijave dhe dy ngjyrat janë të BlueSquare. B-ja është një vijë e vetme që kthehet brenda vetes, si qoshet e futura njëra brenda tjetrës te BlueSquare. Vija e hollë në sfond tregon rrjetin.</p>
+  <div class="ref" id="ref"></div>
+  <div id="out"></div>
+</div>
+<script>
+// Grid: bar = gap = 1 unit, like BlueSquare. Points are [col,row] on bar centres.
+const LB = "#4a86d4", NV = "#0d1b3e", W = "#fff";
+const spiral = [[0,0],[0,8],[8,8],[8,4],[2,4],[2,6],[6,6]];   // stem → bowl → nested corner inside
+const narrow = [[0,0],[0,8],[6,8],[6,4],[2,4],[2,6],[4,6]];  // same b, letter proportions (bowl ≈ square)
+function draw({ cols, rows, light, navy = [], dot = null }, pal, grid = false) {
+  const u = 100 / Math.max(cols, rows), ox = (100 - cols * u) / 2, oy = (100 - rows * u) / 2;
+  const X = c => ox + u / 2 + c * u, Y = r => oy + u / 2 + r * u;
+  let g = "";
+  if (grid) {
+    for (let i = 0; i <= cols; i++) g += `<path d="M${ox + i * u} ${oy}V${oy + rows * u}" stroke="#0d1b3e" stroke-opacity=".07" stroke-width=".25"/>`;
+    for (let i = 0; i <= rows; i++) g += `<path d="M${ox} ${oy + i * u}H${ox + cols * u}" stroke="#0d1b3e" stroke-opacity=".07" stroke-width=".25"/>`;
+  }
+  const path = (pts, c) => `<path d="M${pts.map(([a, b]) => `${X(a)} ${Y(b)}`).join("L")}" fill="none" stroke="${c}" stroke-width="${u}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const body = path(light, pal.l) + navy.map(([c1, c2, r]) => path([[c1, r], [c2, r]], pal.n)).join("") +
+    (dot ? `<rect x="${X(dot[0]) - u / 2}" y="${Y(dot[1]) - u / 2}" width="${u}" height="${u}" rx="${u * .28}" fill="${pal.n}"/>` : "");
+  return `<svg viewBox="-2 -2 104 104" aria-hidden="true">${g}${body}</svg>`;
+}
+const pals = { white: { l: LB, n: NV }, blue: { l: W, n: NV }, navy: { l: LB, n: W }, blk: { l: W, n: W } };
+const variants = [
+  { name: "b.", why: "B-ja me një vijë të vetme dhe pika navy e logos së sotme. Është më pak e komplikuara dhe më afër asaj që përdorim sot. “b.” zë saktë një katror 9 × 9, si BlueSquare.",
+    geo: { cols: 9, rows: 9, light: narrow, dot: [8, 8] } },
+  { name: "b brenda katrorit", why: "E njëjta b, me rreshtin navy të BlueSquare në qoshen bosh sipër barkut. Katrori mbushet si te BlueSquare: blu në qoshet e futura, navy në rreshtin e vijave. Duket menjëherë që vjen nga e njëjta familje.",
+    geo: { cols: 9, rows: 9, light: spiral, navy: [[4, 8, 0], [4, 8, 2]] } },
+  { name: "b", why: "Vetëm vija. Pa pikë dhe pa navy, që funksionon edhe me një ngjyrë: gravuar, në vulë, në gotë.",
+    geo: { cols: 7, rows: 9, light: narrow } },
+];
+const BS = { cols: 9, rows: 9, light: [[0,0],[0,0]] }; // placeholder so the reference uses the same renderer
+document.getElementById("ref").innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${[
+  [12,12,30,12,LB],[12,22,38,22,LB],[38,12,38,22,LB],[12,32,46,32,LB],[46,12,46,32,LB],[12,42,54,42,LB],[54,12,54,42,LB],
+  [66,12,88,12,NV],[66,22,88,22,NV],[66,32,88,32,NV],[66,42,88,42,NV],[12,52,88,52,LB],
+  [12,62,30,62,NV],[12,72,30,72,NV],[12,82,30,82,NV],[12,92,30,92,NV],
+  [42,62,88,62,LB],[42,62,42,92,LB],[54,72,88,72,LB],[54,72,54,92,LB],[66,82,88,82,LB],[66,82,66,92,LB],[78,92,88,92,LB]
+].map(([a, b, c, d, f]) => `<path d="M${a} ${b}L${c} ${d}" stroke="${f}" stroke-width="6" stroke-linecap="round"/>`).join("")}</svg>BlueSquare: vija = hapësirë, katror, blu për qoshet, navy për rreshtat.`;
+document.getElementById("out").innerHTML = variants.map(v => `
+  <section class="v">
+    <h2>${v.name}</h2><p>${v.why}</p>
+    <div class="stage">
+      <div class="hero">${draw(v.geo, pals.white, true)}</div>
+      <div>
+        <div class="icons">
+          ${[["blue", 120], ["navy", 120], ["white", 120]].map(([k, s]) => `<div><div class="app ${k}" style="width:${s}px;height:${s}px">${draw(v.geo, pals[k])}</div></div>`).join("")}
+        </div>
+        <div class="icons" style="margin-top:18px">
+          ${[60, 40, 29].map(s => `<div class="app blue" style="width:${s}px;height:${s}px">${draw(v.geo, pals.blue)}</div>`).join("")}
+          <div class="app blk" style="width:60px;height:60px">${draw(v.geo, pals.blk)}</div>
+        </div>
+        <div class="fav">Skeda e shfletuesit: <span><svg width="16" height="16">${draw(v.geo, pals.white).replace(/^<svg[^>]*>|<\/svg>$/g, "").replace(/^/, '<svg viewBox="-2 -2 104 104" width="16" height="16">') + "</svg>"}</svg> BlueBar</span></div>
+      </div>
+    </div>
+    <div class="lock">${draw(v.geo, pals.white)}BlueBar<span class="lock dark">${draw(v.geo, pals.navy)}BlueBar</span></div>
+  </section>`).join("");
+</script>
+</body>
+</html>

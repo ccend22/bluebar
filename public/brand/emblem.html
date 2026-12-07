@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar Emblem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; padding: 32px 16px 64px; background: #eef0f4; font: 14px/1.4 -apple-system, system-ui, sans-serif; color: #0d1b3e; }
+h1 { max-width: 1100px; margin: 0 auto 24px; font-size: 22px; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; max-width: 1100px; margin: 0 auto; }
+.tile { border-radius: 18px; padding: 24px; display: grid; place-items: center; }
+.tile svg { width: 100%; max-width: 300px; height: auto; }
+/* --ink lines, --acc BlueSquare elements, --bg knockout behind the arched name */
+.warm { background: #c9c6c1; --ink: #5e4a42; --acc: #5e4a42; --bg: #c9c6c1; color: var(--ink); }
+.white { background: #fff; --ink: #0d1b3e; --acc: #4a86d4; --bg: #fff; color: var(--ink); }
+.navy { background: #0d1b3e; --ink: #fff; --acc: #4a86d4; --bg: #0d1b3e; color: var(--ink); }
+.cap { margin-top: 10px; font-size: 12px; opacity: .7; }
+</style>
+</head>
+<body>
+<h1>BlueBar · emblemë në stilin e N'Koder, me vijat e BlueSquare</h1>
+<div class="row" id="row"></div>
+
+<template id="emblem">
+<svg viewBox="0 0 240 360" role="img" aria-label="BlueBar by BlueSquare">
+  <defs>
+    <clipPath id="pill"><path d="M50 110A70 70 0 0 1 190 110V230A70 70 0 0 1 50 230Z"/></clipPath>
+    <path id="arc" d="M58 96A64 64 0 0 1 184 92"/>
+  </defs>
+  <g fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- frame -->
+    <path d="M50 110A70 70 0 0 1 190 110V230A70 70 0 0 1 50 230Z"/>
+    <g clip-path="url(#pill)">
+      <!-- pendant lamp with rays (the sun of the original) -->
+      <g transform="translate(-44 2)">
+      <path d="M150 20V70"/>
+      <path d="M138 82A12 12 0 0 1 162 82Z"/>
+      <g stroke-width="1.2">
+        <path d="M150 88V100M140 86l-6 10M160 86l6 10M133 83l-11 6M167 83l11 6M131 78h-12M169 78h12"/>
+      </g>
+      </g>
+      <!-- back shelf with bottles -->
+      <g transform="translate(0 14)">
+      <path d="M62 132H178"/>
+      <path d="M72 132V116q0-4 3-6v-7h4v7q3 2 3 6v16"/>
+      <path d="M88 132V112q0-4 3-6v-9h4v9q3 2 3 6v20"/>
+      <path d="M104 132V120q0-3 4-5v-4h2v4q4 2 4 5v12"/>
+      <path d="M120 132v-12h10v12M120 124h10"/>
+      <path d="M140 132l-6-14h16l-6 14M141 132v0"/>
+      </g>
+      <!-- counter: double top line, panelled front -->
+      <path d="M40 166H200M40 171H200"/>
+      <path d="M62 171V202M76 171V202M90 171V202M104 171V202M118 171V202M132 171V202M146 171V202M160 171V202M174 171V202"/>
+      <!-- BlueSquare's long middle bar -->
+      <path d="M40 210H200" stroke="var(--acc)" stroke-width="2.4"/>
+      <!-- BlueSquare bottom half: navy stack left, nested Γ right -->
+      <g stroke="var(--acc)" stroke-width="2.4">
+        <path d="M40 224H104M40 238H104M40 252H104M40 266H104M40 280H104M40 294H104"/>
+        <path d="M118 310V224H200M132 310V238H200M146 310V252H200M160 310V266H200M174 310V280H200"/>
+      </g>
+    </g>
+  </g>
+  <!-- arched name, knocking out the frame behind it -->
+  <text font-family="Cinzel, serif" font-weight="600" font-size="17" letter-spacing="3" fill="var(--ink)" stroke="var(--bg)" stroke-width="7" paint-order="stroke" stroke-linejoin="round">
+    <textPath href="#arc" startOffset="62%" text-anchor="middle">BLUEBAR</textPath>
+  </text>
+  <text x="120" y="336" text-anchor="middle" font-family="Cinzel, serif" font-weight="500" font-size="17" letter-spacing="2.5" fill="var(--ink)">BY BLUESQUARE</text>
+</svg>
+</template>
+
+<script>
+const tpl = document.getElementById("emblem").innerHTML;
+const kinds = [["warm", "Si referenca: monokrome, sfond i ngrohtë"], ["white", "Ngjyrat e BlueSquare: navy + blu"], ["navy", "Mbi navy"]];
+// each SVG needs its own ids so clipPath/textPath don't collide
+document.getElementById("row").innerHTML = kinds.map(([k, cap], i) =>
+  `<div class="tile ${k}">${tpl.replaceAll('id="pill"', `id="pill${i}"`).replaceAll("#pill", `#pill${i}`).replaceAll('id="arc"', `id="arc${i}"`).replaceAll("#arc", `#arc${i}`)}<div class="cap">${cap}</div></div>`).join("");
+</script>
+</body>
+</html>

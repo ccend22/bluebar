@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueBar × BlueSquare</title>
+<style>
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format("woff2"); font-weight: 100 900; }
+:root { --lb: #4a86d4; --nv: #0d1b3e; --tile: #0867c9; }
+body { margin: 0; padding: 32px 16px 64px; background: #f4f6fa; color: var(--nv); font: 15px/1.4 -apple-system, system-ui, sans-serif; }
+h1 { font: 800 28px Archivo, sans-serif; margin: 0 0 4px; max-width: 1100px; margin-inline: auto; }
+p.sub { margin: 0 auto 28px; max-width: 1100px; color: #5a6680; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; max-width: 1100px; margin: 0 auto; }
+.card { background: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 1px 2px #0d1b3e14; }
+.card h2 { margin: 0; font: 700 17px Archivo, sans-serif; }
+.card .why { margin: 2px 0 14px; color: #5a6680; font-size: 13px; }
+.hero { display: flex; gap: 14px; align-items: center; }
+.hero > div { width: 100px; height: 100px; border-radius: 22px; display: grid; place-items: center; }
+.light { background: #fff; outline: 1px solid #e6eaf2; }
+.navy { background: var(--nv); }
+.blue { background: var(--tile); }
+.hero svg { width: 78px; height: 78px; }
+.sizes { display: flex; gap: 12px; align-items: end; margin-top: 16px; }
+.sizes .t { display: grid; place-items: center; border-radius: 22%; }
+.lockup { display: flex; align-items: center; gap: 12px; margin-top: 18px; font: 800 30px Archivo, sans-serif; letter-spacing: -.02em; }
+.lockup svg { width: 44px; height: 44px; }
+.lockup .bs { color: var(--lb); }
+.ref { max-width: 1100px; margin: 0 auto 24px; display: flex; gap: 14px; align-items: center; color: #5a6680; font-size: 13px; }
+.ref svg { width: 56px; height: 56px; }
+</style>
+</head>
+<body>
+<h1>BlueBar në gjuhën e BlueSquare</h1>
+<p class="sub">Çdo koncept: në të bardhë (ngjyrat e BlueSquare), në pllakë navy, në pllakën blu të aplikacionit, në madhësi të vogla (64 · 32 · 16 px) dhe me emrin.</p>
+<div class="ref" id="ref"></div>
+<h1 style="font-size:22px;margin-top:8px">Raundi 6 · clean: b. e sotme × BlueSquare</h1>
+<p class="sub">E njëjta b. që kemi sot (bishti, barku, pika), por me vijat me qoshe të buta të BlueSquare. Pika bëhet një vijë e shkurtër: b + vijë = <b>bar</b>.</p>
+<div class="grid" id="gridF"></div>
+<h1 style="font-size:22px;margin-top:40px">Raundi 5 · bishti i b-së = 3 vija navy, me pikë</h1>
+<p class="sub">Shtylla e b-së vazhdon lart me tri vija navy; barku blu i rrumbullakët; pika navy pas b-së.</p>
+<div class="grid" id="gridE"></div>
+<h1 style="font-size:22px;margin-top:40px">Raundi 4 · tri vija + b e rrumbullakët + shigjetat</h1>
+<p class="sub">Tri vija navy njëra nën tjetrën, b me bark të rrumbullakët si sot, dhe vija paralele që përsëritin formën si shigjetat e BlueSquare.</p>
+<div class="grid" id="gridD"></div>
+<h1 style="font-size:22px;margin-top:40px">Raundi 3 · më kreativ</h1>
+<p class="sub">Vetëm vija horizontale e vertikale me qoshe të rrumbullakëta, si te BlueSquare, por me ide më të guximshme.</p>
+<div class="grid" id="gridC"></div>
+<h1 style="font-size:22px;margin-top:40px">B si bar</h1>
+<p class="sub">Shkronja B, e ndërtuar si banak, raft ose rubinet.</p>
+<div class="grid" id="gridB"></div>
+<h1 style="font-size:22px;margin-top:40px">Raundi i parë</h1>
+<p class="sub"></p>
+<div class="grid" id="grid"></div>
+<script>
+// Each concept is a list of bars [x1, y1, x2, y2, tone] in a 100×100 box; tone "L" = light blue, "N" = navy.
+// Bars are drawn as rounded rects of thickness T; bars of one tone overlap into L/Γ shapes like BlueSquare's.
+const T = 8;
+const concepts = [
+  { name: "A · Gjysma", why: "Gjysma e poshtme e BlueSquare: BlueBar si pjesë e saj.", bars: [
+    [18,26,34,26,"N"],[18,42,34,42,"N"],[18,58,34,58,"N"],[18,74,34,74,"N"],
+    [46,26,82,26,"L"],[46,26,46,74,"L"],
+    [60,42,82,42,"L"],[60,42,60,74,"L"],
+    [74,58,82,58,"L"],[74,58,74,74,"L"] ]},
+  { name: "B · Banaku", why: "Gjysma e sipërme + vija e gjatë: “bar” = banaku.", bars: [
+    [18,22,34,22,"L"],
+    [18,38,46,38,"L"],[46,22,46,38,"L"],
+    [18,54,58,54,"L"],[58,22,58,54,"L"],
+    [72,22,82,22,"N"],[72,38,82,38,"N"],[72,54,82,54,"N"],
+    [18,74,82,74,"L"] ]},
+  { name: "C · B prej vijash", why: "Shkronja B me kënde katrore dhe vija navy brenda, si te BlueSquare.", bars: [
+    [24,20,24,80,"L"],
+    [24,20,62,20,"L"],[62,20,62,50,"L"],
+    [24,50,72,50,"L"],[72,50,72,80,"L"],[24,80,72,80,"L"],
+    [38,35,48,35,"N"],[38,65,58,65,"N"] ]},
+  { name: "D · b. prej vijash", why: "Ruan “b.” e sotme, por e ndërtuar me vija drejtkëndore.", bars: [
+    [24,18,24,82,"L"],
+    [24,46,64,46,"L"],[64,46,64,82,"L"],[24,82,64,82,"L"],
+    [38,64,50,64,"N"],
+    [78,82,80,82,"N"] ]},
+  { name: "E · Gota", why: "Gotë e hapur (U) me tre nivele navy si pije: bar, por me vijat e BlueSquare.", bars: [
+    [22,20,22,80,"L"],[78,20,78,80,"L"],[22,80,78,80,"L"],
+    [36,66,64,66,"N"],[36,52,64,52,"N"],[36,38,50,38,"N"] ]},
+  { name: "F · Rreshtat", why: "Më e thjeshta: katër vija si rreshta banaku; e fundit e plotë.", bars: [
+    [18,26,58,26,"L"],[70,26,82,26,"N"],
+    [18,42,46,42,"L"],[58,42,82,42,"N"],
+    [18,58,70,58,"L"],[82,58,82,58,"N"],
+    [18,74,82,74,"L"] ]},
+];
+const conceptsB = [
+  { name: "G · B me rafte", why: "B e bërë vetëm me vija horizontale, si raftet e një bari.", bars: [
+    [20,20,64,20,"L"],[20,35,32,35,"L"],[60,35,70,35,"L"],[20,50,66,50,"L"],
+    [20,65,32,65,"L"],[66,65,78,65,"L"],[20,80,72,80,"L"] ]},
+  { name: "H · Banaku në mes", why: "Si G, por vija e mesit është banaku navy që del jashtë B-së.", bars: [
+    [20,20,64,20,"L"],[20,35,32,35,"L"],[60,35,70,35,"L"],[14,50,86,50,"N"],
+    [20,65,32,65,"L"],[66,65,78,65,"L"],[20,80,72,80,"L"] ]},
+  { name: "I · Banaku që kalon", why: "B me vija të plota; vija e mesit navy kalon nga të dyja anët si sipërfaqe banaku.", bars: [
+    [26,18,26,82,"L"],[26,18,62,18,"L"],[62,18,62,50,"L"],
+    [26,82,70,82,"L"],[70,50,70,82,"L"],[14,50,86,50,"N"] ]},
+  { name: "J · Rafti i pijeve", why: "Sipër: shishe navy në raft. Poshtë: banaku.", bars: [
+    [22,18,22,82,"L"],[22,18,62,18,"L"],[62,18,62,48,"L"],
+    [22,48,70,48,"L"],[70,48,70,82,"L"],[22,82,70,82,"L"],
+    [35,33,35,38,"N"],[48,29,48,38,"N"],[38,65,56,65,"N"] ]},
+  { name: "K · Rubineti", why: "Vija e sipërme e B-së vazhdon dhe kthehet poshtë si rubinet birre.", bars: [
+    [22,18,22,82,"L"],[22,18,62,18,"L"],[62,18,62,48,"L"],
+    [22,48,70,48,"L"],[70,48,70,82,"L"],[22,82,70,82,"L"],
+    [62,18,82,18,"N"],[82,18,82,30,"N"] ]},
+  { name: "L · B nga BlueSquare", why: "Shtylla e B-së = vijat navy të BlueSquare; barqet = kllapat blu.", bars: [
+    [18,20,30,20,"N"],[18,35,30,35,"N"],[18,50,30,50,"N"],[18,65,30,65,"N"],[18,80,30,80,"N"],
+    [42,20,62,20,"L"],[62,20,62,50,"L"],[42,50,72,50,"L"],[72,50,72,80,"L"],[42,80,72,80,"L"] ]},
+];
+const row = (r, segs) => segs.map(([a, b, c]) => [a, 12 + r * 9.5, b, 12 + r * 9.5, c]);
+const full = (r, n, l) => row(r, [[12,20,"L"],[30,n,"N"],[l,88,"L"]]);
+const upr = r => row(r, [[12,20,"L"],[30,34,"N"],[44,52,"L"],[62,64,"N"],[74,88,"L"]]);
+const bot = r => row(r, [[12,20,"L"],[30,34,"N"],[44,54,"L"],[64,68,"N"],[78,88,"L"]]);
+const conceptsC = [
+  { name: "M · B brenda BlueSquare", why: "Nëntë vijat e BlueSquare; B-ja del vetëm nga ngjyra navy. BlueBar jeton brenda BlueSquare.",
+    bars: Object.assign([...full(0,62,72), ...upr(1), ...upr(2), ...upr(3), ...full(4,64,74), ...bot(5), ...bot(6), ...bot(7), ...full(8,66,76)], { t: 6 }) },
+  { name: "N · Kriglla", why: "Birrë me vija, shkumë navy, dhe doreza është gjysma e djathtë e një B-je.", bars: [
+    [18,16,30,16,"N"],[38,16,54,16,"N"],
+    [18,30,54,30,"L"],[18,44,54,44,"L"],[18,58,54,58,"L"],[18,72,54,72,"L"],[18,84,54,84,"L"],
+    [54,30,70,30,"N"],[70,30,70,51,"N"],[60,51,78,51,"N"],[78,51,78,72,"N"],[54,72,78,72,"N"] ]},
+  { name: "O · Martini me shkallë", why: "Kupa e koktejit me vija që ngushtohen, si shkallët e BlueSquare.", bars: [
+    [14,18,86,18,"L"],[24,30,76,30,"N"],[34,42,66,42,"N"],[44,54,56,54,"N"],
+    [50,54,50,80,"L"],[32,84,68,84,"L"] ]},
+  { name: "P · BB pasqyrë", why: "Dy B kurrizo-kurriz formojnë një katror: BlueBar si binjak i BlueSquare.", bars: [
+    [50,14,50,86,"N"],
+    [50,14,76,14,"L"],[76,14,76,46,"L"],[50,46,84,46,"L"],[84,46,84,86,"L"],[50,86,84,86,"L"],
+    [24,14,50,14,"L"],[24,14,24,46,"L"],[16,46,50,46,"L"],[16,46,16,86,"L"],[16,86,50,86,"L"] ]},
+  { name: "Q · B neon", why: "B me dy vija paralele, si tub neoni mbi derën e barit. E njëjta ide si L-të e futura njëra brenda tjetrës te BlueSquare.", bars: Object.assign([
+    [14,12,14,88,"L"],[14,12,64,12,"L"],[64,12,64,44,"L"],[64,44,82,44,"L"],[82,44,82,88,"L"],[14,88,82,88,"L"],
+    [28,26,28,74,"N"],[28,26,50,26,"N"],[50,26,50,52,"N"],[50,52,68,52,"N"],[68,52,68,74,"N"],[28,74,68,74,"N"] ], { t: 7 }) },
+  { name: "R · Banaku me stola", why: "Raft me shishe, banaku dhe tre stola: një skenë bari me vijat e BlueSquare.", bars: [
+    [22,16,22,26,"N"],[32,12,32,26,"N"],[42,18,42,26,"N"],
+    [14,40,86,40,"L"],
+    [20,62,32,62,"N"],[26,62,26,84,"N"],[44,62,56,62,"N"],[50,62,50,84,"N"],[68,62,80,62,"N"],[74,62,74,84,"N"] ]},
+  { name: "S · Ekualizuesi", why: "Shiritat e muzikës së natës; sipër formojnë dy kodra, si një B e shtrirë.", bars: [
+    [16,86,16,56,"L"],[28,86,28,46,"L"],[40,86,40,58,"N"],[52,86,52,34,"L"],[64,86,64,24,"L"],[76,86,76,34,"L"],[88,86,88,62,"N"] ]},
+];
+// Round 4: stroked paths. hook = b stem + bowl; open (arrow-like) unless closed.
+const ln = (x1, y1, x2, y2, c) => p => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${p[c]}"/>`;
+const hook = (top, cx, cy, r, c, closed) => p => `<path d="M${cx - r} ${top}V${cy}A${r} ${r} 0 0 0 ${cx} ${cy + r}A${r} ${r} 0 0 0 ${cx + r} ${cy}A${r} ${r} 0 0 0 ${cx} ${cy - r}${closed ? `A${r} ${r} 0 0 0 ${cx - r} ${cy}` : ""}" stroke="${p[c]}"/>`;
+const mk = (t, ...parts) => Object.assign([], { t, draw: p => parts.map(f => f(p)).join("") });
+const left3 = (x1, x2, ys) => ys.map(y => ln(x1, y, x2, y, "N"));
+const dot = (x, y, r, c) => p => `<circle cx="${x}" cy="${y}" r="${r}" fill="${p[c]}" stroke="none"/>`;
+// Shared b geometry: bowl centre (50,62) r 24, stem x 26 from y 44; three navy bars above at y 8/20/32.
+const bowl = (c = "L") => hook(44, 50, 62, 24, c, true);
+const B3 = [8, 20, 32];
+// Round 6: today's b. geometry (stem x21–32, bowl centre 42,57 r15.5, stroke 11), BlueSquare's soft-cornered bars.
+const R = (x, y, w, h, c, rx = 3) => p => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${p[c]}" stroke="none"/>`;
+const O = (cx, cy, r, c) => p => `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${p[c]}"/>`;
+const Q = (x, y, w, c, rx) => p => `<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="${rx}" stroke="${p[c]}"/>`;
+const conceptsF = [
+  { name: "Y1 · b + bar", why: "Logoja e sotme, por pika është një vijë e shkurtër navy si te BlueSquare. Lexohet “b.” dhe njëkohësisht “b + bar”.",
+    bars: mk(11, R(21, 20, 11, 40, "L"), O(42, 57, 15.5, "L"), R(66, 67.5, 16, 11, "N")) },
+  { name: "Y2 · b mbi banak", why: "b-ja qëndron mbi vijën e gjatë të BlueSquare: banaku. Pa pikë: vija është pikësimi.",
+    bars: mk(11, R(21, 14, 11, 40, "L"), O(42, 51, 15.5, "L"), R(21, 78, 58, 11, "N")) },
+  { name: "Y3 · b katrore", why: "Barku bëhet katror me qoshe të buta, si BlueSquare; pika katrore navy.",
+    bars: mk(11, R(21, 20, 11, 40, "L"), Q(26.5, 41.5, 31, "L", 11), R(67, 67.5, 11, 11, "N")) },
+  { name: "Y4 · b katrore + bar", why: "Barku katror dhe pika si vijë e shkurtër: më afër BlueSquare.",
+    bars: mk(11, R(21, 20, 11, 40, "L"), Q(26.5, 41.5, 31, "L", 11), R(66, 67.5, 16, 11, "N")) },
+  { name: "Y5 · b + tri vija", why: "Pika bëhet rreshti i tri vijave navy të BlueSquare, njëra mbi tjetrën.",
+    bars: mk(11, R(21, 20, 11, 40, "L"), O(42, 57, 15.5, "L"), R(66, 39, 16, 7, "N", 2), R(66, 53.5, 16, 7, "N", 2), R(66, 68, 16, 7, "N", 2)) },
+  { name: "Y6 · Sot (krahasim)", why: "Logoja aktuale, për krahasim.",
+    bars: Object.assign(mk(11, p => `<path d="M26.5 25.5V57" stroke="${p.L}"/>`, O(42, 57, 15.5, "L"), dot(73, 72, 6, "N"))) },
+];
+const conceptsE = [
+  { name: "X1 · Tri vija njëra nën tjetrën", why: "Shtylla e b-së vazhdon lart me tri vija navy, të radhitura me shtyllën; pika navy.",
+    bars: mk(7, ...left3(26, 42, B3), bowl(), dot(88, 82, 6, "N")) },
+  { name: "X2 · Vijat dalin majtas", why: "Tri vijat navy mbarojnë te shtylla dhe dalin majtas, si rafti navy i BlueSquare.",
+    bars: mk(7, ...left3(10, 26, B3), bowl(), dot(88, 82, 6, "N")) },
+  { name: "X3 · Tri vija vertikale", why: "Shtylla = tri vija vertikale navy njëra pas tjetrës; e treta vazhdon në bark.",
+    bars: mk(6, ln(6, 8, 6, 62, "N"), ln(16, 8, 16, 62, "N"), ln(26, 8, 26, 62, "N"), bowl(), dot(88, 82, 6, "N")) },
+  { name: "X4 · Vija + shigjetë", why: "Si X1, me një hark të brendshëm në bark si shigjetat e BlueSquare.",
+    bars: mk(7, ...left3(26, 42, B3), bowl(), hook(62, 50, 62, 10, "L"), dot(88, 82, 6, "N")) },
+  { name: "X5 · Shkallë", why: "Tri vijat zgjaten njëra pas tjetrës, si L-të e BlueSquare që rriten.",
+    bars: mk(7, ln(26, 8, 32, 8, "N"), ln(26, 20, 38, 20, "N"), ln(26, 32, 44, 32, "N"), bowl(), dot(88, 82, 6, "N")) },
+  { name: "X6 · Katrore", why: "Si X1, por vijat dhe pika me qoshe katrore, më afër BlueSquare.",
+    bars: Object.assign(mk(7, ...left3(26, 42, B3), bowl(), p => `<rect x="82" y="76" width="12" height="12" rx="2.5" fill="${p.N}" stroke="none"/>`), { square: true }) },
+];
+const conceptsD = [
+  { name: "W1 · Baza", why: "Tri vija navy në të majtë, në lartësinë e barkut; b e plotë si sot.",
+    bars: mk(8, ...left3(12, 24, [42, 62, 82]), hook(14, 62, 62, 22, "L", true)) },
+  { name: "W2 · b me shigjeta", why: "Dy b njëra brenda tjetrës, të hapura sipër si shigjetat e BlueSquare.",
+    bars: mk(8, ...left3(10, 22, [46, 62, 78]), hook(14, 62, 62, 24, "L"), hook(14, 62, 62, 8, "L")) },
+  { name: "W3 · Tre nivele", why: "Tri b njëra brenda tjetrës, si tri shigjetat e BlueSquare.",
+    bars: mk(6, ...left3(8, 20, [44, 62, 80]), hook(12, 64, 62, 28, "L"), hook(12, 64, 62, 17, "L"), hook(12, 64, 62, 6, "L")) },
+  { name: "W4 · Vijat në qoshe", why: "Vijat navy mbushin qoshen bosh sipër barkut, aty ku i ka edhe BlueSquare.",
+    bars: mk(8, ...left3(60, 86, [14, 28, 42]), hook(14, 44, 64, 20, "L", true)) },
+  { name: "W5 · Qoshe + shigjetë", why: "Si W4, me një hark të brendshëm navy që e përsërit barkun.",
+    bars: mk(8, ...left3(60, 86, [14, 28, 42]), hook(14, 44, 64, 20, "L", true), hook(64, 44, 64, 6, "N")) },
+  { name: "W6 · E hapur jashtë, e mbyllur brenda", why: "b e jashtme e hapur si shigjetë, b e brendshme e mbyllur; vijat navy anash.",
+    bars: mk(8, ...left3(10, 22, [46, 62, 78]), hook(14, 62, 62, 24, "L"), hook(14, 62, 62, 8, "N", true)) },
+];
+const BS = [ // BlueSquare itself, redrawn on the same grid for reference
+  [12,12,30,12,"L"],[12,22,38,22,"L"],[38,12,38,22,"L"],[12,32,46,32,"L"],[46,12,46,32,"L"],[12,42,54,42,"L"],[54,12,54,42,"L"],
+  [66,12,88,12,"N"],[66,22,88,22,"N"],[66,32,88,32,"N"],[66,42,88,42,"N"],[12,52,88,52,"L"],
+  [12,62,30,62,"N"],[12,72,30,72,"N"],[12,82,30,82,"N"],[12,92,30,92,"N"],
+  [42,62,88,62,"L"],[42,62,42,92,"L"],[54,72,88,72,"L"],[54,72,54,92,"L"],[66,82,88,82,"L"],[66,82,66,92,"L"],[78,92,88,92,"L"] ];
+
+const palettes = { light: { L: "var(--lb)", N: "var(--nv)" }, navy: { L: "var(--lb)", N: "#fff" }, blue: { L: "#fff", N: "var(--nv)" } };
+function svg(bars, pal, t = bars.t || T) {
+  if (bars.draw) return `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-linecap="${bars.square ? "square" : "round"}" stroke-width="${t}">${bars.draw(pal)}</g></svg>`;
+  const r = bars.map(([x1, y1, x2, y2, c]) => {
+    const x = Math.min(x1, x2) - t / 2, y = Math.min(y1, y2) - t / 2;
+    return `<rect x="${x}" y="${y}" width="${Math.abs(x2 - x1) + t}" height="${Math.abs(y2 - y1) + t}" rx="${t * .3}" fill="${pal[c]}"/>`;
+  }).join("");
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${r}</svg>`;
+}
+document.getElementById("ref").innerHTML = svg(BS, palettes.light, 6) + "BlueSquare (referenca, rivizatuar në të njëjtin rrjet)";
+const card = c => `
+  <section class="card">
+    <h2>${c.name}</h2><p class="why">${c.why}</p>
+    <div class="hero">${["light", "navy", "blue"].map(k => `<div class="${k}">${svg(c.bars, palettes[k])}</div>`).join("")}</div>
+    <div class="sizes">${[64, 32, 16].map(s => `<div class="t blue" style="width:${s}px;height:${s}px">${svg(c.bars, palettes.blue).replace("<svg", `<svg width="${s * .8}" height="${s * .8}"`)}</div>`).join("")}
+      ${[32, 16].map(s => `<div style="width:${s}px;height:${s}px">${svg(c.bars, palettes.light).replace("<svg", `<svg width="${s}" height="${s}"`)}</div>`).join("")}</div>
+    <div class="lockup">${svg(c.bars, palettes.light)}<span>Blue<span class="bs">Bar</span></span></div>
+  </section>`;
+document.getElementById("gridF").innerHTML = conceptsF.map(card).join("");
+document.getElementById("gridE").innerHTML = conceptsE.map(card).join("");
+document.getElementById("gridD").innerHTML = conceptsD.map(card).join("");
+document.getElementById("gridC").innerHTML = conceptsC.map(card).join("");
+document.getElementById("gridB").innerHTML = conceptsB.map(card).join("");
+document.getElementById("grid").innerHTML = concepts.map(card).join("");
+</script>
+</body>
+</html>
