@@ -77,6 +77,7 @@ export function Tour({ state, go, onClose }) {
   const [i, setI] = useState(0);
   const [rect, setRect] = useState(null);
   const [alt, setAlt] = useState(false);
+  const [, setSize] = useState("");
   const box = useRef(null);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
@@ -111,8 +112,14 @@ export function Tour({ state, go, onClose }) {
       else if (e.key === "ArrowRight") setI((n) => Math.min(n + 1, STEPS.length - 1));
       else if (e.key === "ArrowLeft") setI((n) => Math.max(n - 1, 0));
     };
+    // The box's place is worked out from the window size: lay it out again when that changes (rotation).
+    const resize = () => setSize(`${innerWidth}x${innerHeight}`);
     addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
+    addEventListener("resize", resize);
+    return () => {
+      removeEventListener("keydown", key);
+      removeEventListener("resize", resize);
+    };
   }, []);
 
   // The box beside the target: right of it if it fits, else below, else above; always on screen.

@@ -973,7 +973,7 @@ export function buildApp({
     preValidation: session("manager"),
     schema: { body: { type: "object", additionalProperties: false, required: ["kind", "key", "lang", "name"], properties: {
       kind: { type: "string", enum: ["product", "category"] },
-      key: { type: ["string", "integer"], maxLength: 40 },
+      key: { anyOf: [{ type: "string", maxLength: 40 }, { type: "integer" }] },
       lang: { type: "string", enum: LANGS },
       name: { type: "string", maxLength: 80 },
       description: { type: "string", maxLength: 300 },
