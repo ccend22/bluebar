@@ -1138,6 +1138,7 @@ function App({ user, onLogout, onUserChange }) {
             )}
             {tour && (
               <Tour
+                state={state}
                 go={(p, tab) => {
                   if (p === "Cilësimet" && tab) {
                     setSettingsTab(tab);

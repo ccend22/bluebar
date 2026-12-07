@@ -6,7 +6,7 @@ import React, { useEffect, useId } from "react";
 export const BrandMark = () => (
   <svg viewBox="-12 -12 344 344" width="100%" height="100%" aria-hidden="true">
     <g fill="none" strokeWidth="46" strokeLinecap="round" strokeLinejoin="round">
-      <path stroke="#4a89d7" d="M23 23V262a35 35 0 0 0 35 35H262a35 35 0 0 0 35-35V150a35 35 0 0 0-35-35H150a35 35 0 0 0-35 35V170a35 35 0 0 0 35 35H207" />
+      <path stroke="#2399ec" d="M23 23V262a35 35 0 0 0 35 35H262a35 35 0 0 0 35-35V150a35 35 0 0 0-35-35H150a35 35 0 0 0-35 35V170a35 35 0 0 0 35 35H207" />
       <path style={{ stroke: "var(--mark-bar, #0e1b3d)" }} d="M160 23H297" />
     </g>
   </svg>

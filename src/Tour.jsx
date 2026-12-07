@@ -7,79 +7,95 @@ import { Icon } from "./components.jsx";
 // venue; "Udhëzuesi" in the top bar runs it again.
 export const tourSeenKey = `bluebar-tour-seen:${venueSlug}`;
 
+// What the guide checks off: [step it opens, label, done in this state, optional].
+const ITEMS = [
+  ["products", "Produktet", (s) => s.products.length > 0],
+  ["departments", "Repartet dhe kategoritë", (s) => s.departments.length > 0 && s.categories.length > 0],
+  ["floor", "Salla", (s) => s.tables.some((t) => t.active)],
+  ["waiters", "Kamarierët", (s) => s.waiters.some((w) => w.active)],
+  ["printers", "Printerët", (s) => s.printers.length > 0, true],
+  ["fiscal", "Fiskalizimi", (s) => Boolean(s.fiscal?.enabled), true],
+];
+
 // page/tab: where the step happens. sel + on: the element to point at (the first visible
-// one whose text matches). No target, or not on screen (e.g. the phone layout): the box sits centred.
+// one whose text matches); alt: the one to point at when that is hidden (the phone layout),
+// with altText. Neither on screen: the box sits centred. item: the ITEMS row it ticks off.
 const STEPS = [
   {
+    list: true,
     title: "Mirë se vini në BlueBar",
-    text: "Ju tregojmë ku konfigurohet lokali, hap pas hapi. Mund ta mbyllni kurdo dhe ta rinisni nga \"Udhëzuesi\" lart.",
+    text: "Gjashtë hapa për ta ngritur lokalin. Çdo hap merr ✓ sapo ta keni bërë. Mund ta mbyllni kurdo dhe ta rinisni nga \"Udhëzuesi\" lart.",
   },
   {
-    page: "Tavolinat", sel: "nav button", on: "Produktet",
+    item: "products", page: "Tavolinat", sel: "nav button", on: "Produktet",
+    alt: [".nav-more", ""], altText: "Menuja e lokalit. Te \"Më shumë\" hapni Produktet për të shtuar çdo produkt me çmimin e tij.",
     title: "1. Produktet",
     text: "Menuja e lokalit. Hyni këtu për të shtuar çdo produkt me çmimin e tij.",
   },
   {
-    page: "Produktet", sel: ".title-actions button", on: "Importo",
+    item: "products", page: "Produktet", sel: ".title-actions button", on: "Importo",
     title: "Importo menunë",
     text: "Keni menunë në letër ose PDF? Fotografojeni: AI lexon produktet dhe çmimet për ju.",
   },
   {
-    page: "Produktet", sel: ".title-actions button", on: "Shto produkt",
+    item: "products", page: "Produktet", sel: ".title-actions button", on: "Shto produkt",
     title: "Ose një nga një",
     text: "Emri, çmimi, kategoria dhe reparti ku përgatitet.",
   },
   {
-    page: "Cilësimet", tab: "Repartet dhe kategoritë", sel: ".settings-tabs button", on: "Repartet dhe kategoritë",
+    item: "departments", page: "Cilësimet", tab: "Repartet dhe kategoritë", sel: ".settings-tabs button", on: "Repartet dhe kategoritë",
     title: "2. Repartet dhe kategoritë",
     text: "Repartet: ku përgatitet porosia (bar, kuzhinë, ëmbëltore). Kategoritë: grupet e menusë.",
   },
   {
-    page: "Tavolinat", sel: "button", on: "Ndrysho sallën",
+    item: "floor", page: "Tavolinat", sel: "button", on: "Ndrysho sallën", alt: ["button", "Ndërto sallën"],
     title: "3. Salla",
     text: "Vendosni tavolinat dhe zonat (Salla, Taraca) ashtu siç janë në lokal.",
   },
   {
-    page: "Cilësimet", tab: "Kamarierët", sel: ".settings-tabs button", on: "Kamarierët",
+    item: "waiters", page: "Cilësimet", tab: "Kamarierët", sel: ".settings-tabs button", on: "Kamarierët",
     title: "4. Kamarierët",
     text: "Shtoni çdo kamarier dhe jepini PIN-in e vet. Me të hyn në telefon dhe merr porosi.",
   },
   {
-    page: "Cilësimet", tab: "Printerët", sel: ".settings-tabs button", on: "Printerët",
-    title: "5. Printerët · opsionale",
+    item: "printers", page: "Cilësimet", tab: "Printerët", sel: ".settings-tabs button", on: "Printerët",
+    title: "5. Printerët",
     text: "Lidhni printerin e faturave dhe të reparteve. Pa printer, fletët shihen te ekrani Repartet.",
   },
   {
-    page: "Cilësimet", tab: "Fiskalizimi", sel: ".settings-tabs button", on: "Fiskalizimi",
-    title: "6. Fiskalizimi · opsionale",
+    item: "fiscal", page: "Cilësimet", tab: "Fiskalizimi", sel: ".settings-tabs button", on: "Fiskalizimi",
+    title: "6. Fiskalizimi",
     text: "Lidhni BlueBill që faturat të shkojnë te tatimet. Provojeni fillimisht në mënyrën test.",
   },
-  {
-    page: "Tavolinat",
-    title: "Gati!",
-    text: "Kaq ishte. Kur të keni produktet, sallën dhe kamarierët, lokali është gati për shërbim.",
-  },
+  { list: true, page: "Tavolinat" },
 ];
 
-const find = (s) =>
-  s.sel && [...document.querySelectorAll(s.sel)].find((e) => e.textContent.includes(s.on) && e.getClientRects().length);
+const visible = (sel, on) =>
+  [...document.querySelectorAll(sel)].find((e) => e.textContent.includes(on) && e.getClientRects().length);
 
-export function Tour({ go, onClose }) {
+export function Tour({ state, go, onClose }) {
   const [i, setI] = useState(0);
   const [rect, setRect] = useState(null);
+  const [alt, setAlt] = useState(false);
   const box = useRef(null);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
+  const done = Object.fromEntries(ITEMS.map(([id, , ok]) => [id, ok(state)]));
+  const required = ITEMS.filter((it) => !it[3]);
+  const ready = required.filter(([id]) => done[id]).length;
 
   useEffect(() => {
     if (step.page) go(step.page, step.tab);
     setRect(null);
+    setAlt(false);
     let el = null;
     // The page renders after go(), and the target may move (scroll, resize): follow it.
     const follow = () => {
-      if (!el?.isConnected) {
-        el = find(step);
-        el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (!el?.isConnected || !el.getClientRects().length) {
+        const main = step.sel && visible(step.sel, step.on);
+        el = main || (step.alt && visible(...step.alt));
+        setAlt(!main && Boolean(el));
+        el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
       }
       const r = el?.getBoundingClientRect();
       setRect((p) => (!r ? null : p && p.top === r.top && p.left === r.left && p.width === r.width ? p : { top: r.top, left: r.left, width: r.width, height: r.height }));
@@ -100,7 +116,7 @@ export function Tour({ go, onClose }) {
   }, []);
 
   // The box beside the target: right of it if it fits, else below, else above; always on screen.
-  const W = Math.min(340, innerWidth - 32);
+  const W = Math.min(step.list ? 380 : 340, innerWidth - 32);
   const H = box.current?.offsetHeight || 180;
   let pos = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2 };
   if (rect) {
@@ -112,6 +128,13 @@ export function Tour({ go, onClose }) {
     pos.top = Math.max(16, Math.min(pos.top, innerHeight - H - 16));
   }
 
+  const title = last ? (ready === required.length ? "Lokali është gati" : "Edhe pak") : step.title;
+  const text = last
+    ? ready === required.length
+      ? "Produktet, repartet, salla dhe kamarierët janë gati: mund të filloni shërbimin. Printerët dhe fiskalizimi mund të shtohen kur të doni."
+      : "Shtypni një hap pa ✓ për të vazhduar aty ku mbetët."
+    : alt && step.altText ? step.altText : step.text;
+
   return (
     <div className="tour" aria-live="polite">
       <div
@@ -121,15 +144,38 @@ export function Tour({ go, onClose }) {
       {rect && <span className="tour-dot" style={{ top: rect.top - 6, left: rect.left + rect.width + 6 }} />}
       <div key={i} ref={box} className="tour-box" role="dialog" aria-labelledby="tour-title" style={{ ...pos, width: W }}>
         <div className="tour-head">
-          <h2 id="tour-title">{step.title}</h2>
+          <h2 id="tour-title">{title}</h2>
+          {step.item && done[step.item] && (
+            <span className="tour-done"><Icon name="check" size={13} />Kryer</span>
+          )}
           <button type="button" className="icon-button" onClick={onClose} aria-label="Mbyll udhëzuesin">
             <Icon name="close" size={16} />
           </button>
         </div>
-        <p>{step.text}</p>
+        <p>{text}</p>
+        {step.list && (
+          <>
+            <div className="tour-progress" role="progressbar" aria-valuemin={0} aria-valuemax={required.length} aria-valuenow={ready} aria-label="Hapat kryesorë">
+              <span style={{ width: `${(ready / required.length) * 100}%` }} />
+            </div>
+            <small className="tour-count">{ready} nga {required.length} hapat kryesorë gati</small>
+            <ol className="tour-list">
+              {ITEMS.map(([id, label, , optional], n) => (
+                <li key={id}>
+                  <button type="button" className={done[id] ? "done" : undefined} onClick={() => setI(STEPS.findIndex((s) => s.item === id))}>
+                    <span className="tour-check" aria-hidden="true">{done[id] ? <Icon name="check" size={13} /> : n + 1}</span>
+                    <span>{label}</span>
+                    {optional && <small>opsionale</small>}
+                    <span className="sr-only">{done[id] ? "kryer" : "pa kryer"}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
         <div className="tour-foot">
           <span className="tour-dots" aria-label={`Hapi ${i + 1} nga ${STEPS.length}`}>
-            {STEPS.map((_, n) => <i key={n} className={n === i ? "on" : undefined} />)}
+            {STEPS.map((s, n) => <i key={n} className={[n === i && "on", s.item && done[s.item] && "ok"].filter(Boolean).join(" ") || undefined} />)}
           </span>
           {i > 0 && <button type="button" onClick={() => setI(i - 1)}>Prapa</button>}
           <button type="button" className="primary" autoFocus onClick={() => (last ? onClose() : setI(i + 1))}>
