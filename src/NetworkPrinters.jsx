@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { createPrintPairing, fetchPrintStatus, testPrinter, venueSlug } from "./api.js";
+import { createPrintPairing, fetchPrintStatus, probePrinter, testPrinter, venueSlug } from "./api.js";
 import { Badge, DepartmentTag, Field, Icon, SectionHeading } from "./components.jsx";
 import { ChoiceField } from "./ChoiceField.jsx";
 
@@ -50,6 +50,11 @@ export function NetworkPrinters({ state, update, notify }) {
   const usb = editing?.usb ?? Boolean(editing?.host?.startsWith("usb:"));
   const queues = status?.usbPrinters ?? [];
   const queue = editing?.host?.startsWith("usb:") ? editing.host.slice(4) : queues[0];
+  // What the print computer found that isn't added yet: one tap to try, one to add.
+  const found = [
+    ...(status?.networkPrinters ?? []).map((ip) => ({ host: ip, label: ip, usb: false })),
+    ...queues.map((q) => ({ host: `usb:${q}`, label: `USB · ${q.replaceAll("_", " ")}`, usb: true })),
+  ].filter((f) => !state.printers.some((p) => p.host === f.host));
 
   return (
     <>
@@ -64,6 +69,38 @@ export function NetworkPrinters({ state, update, notify }) {
             </button>
           )}
         </SectionHeading>
+        {!editing && found.length > 0 && (
+          <div className="printer-found">
+            <p className="helper">
+              {found.length === 1 ? "U gjet 1 printer" : `U gjetën ${found.length} printerë`}. “Provo” nxjerr një fletë te ai printer,
+              që të shihni cili është.
+            </p>
+            <div className="printer-list">
+              {found.map((f) => (
+                <article key={f.host} className="printer-card">
+                  <div>
+                    <strong>{f.label}</strong>
+                    <small>{f.usb ? "I lidhur me kompjuterin e printimit" : "Në rrjetin e lokalit"}</small>
+                  </div>
+                  <div className="printer-actions">
+                    <button
+                      onClick={() =>
+                        probePrinter(f.host)
+                          .then(() => notify(`Prova u dërgua te ${f.label}.`))
+                          .catch((e) => notify(e.message, "error"))
+                      }
+                    >
+                      Provo
+                    </button>
+                    <button className="primary" onClick={() => setEditing({ host: f.host, port: 9100, usb: f.usb, width: 56, departments: [], receipts: false })}>
+                      <Icon name="plus" size={16} /> Shto
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
         {editing ? (
           <form className="stack-form" onSubmit={save} key={editing.id || "new"}>
             <Field label="Emri" name="name" defaultValue={editing.name || ""} placeholder="p.sh. Kuzhina" maxLength={40} required autoFocus />
@@ -85,7 +122,7 @@ export function NetworkPrinters({ state, update, notify }) {
                 />
               ) : (
                 <>
-                  <Field label="Emri i printerit në kompjuter" name="queue" defaultValue={queue || ""} placeholder="p.sh. GEZHI_micro_printer" pattern="[A-Za-z0-9_.\-]{1,60}" required />
+                  <Field label="Emri i printerit në kompjuter" name="queue" defaultValue={queue || ""} placeholder="p.sh. GEZHI_micro_printer" pattern="[A-Za-z0-9 _.\(\)#\-]{1,60}" required />
                   <p className="helper">Lidhni kompjuterin e printimit (më poshtë) dhe printerët e tij USB shfaqen këtu në listë.</p>
                 </>
               )
@@ -200,10 +237,14 @@ export function NetworkPrinters({ state, update, notify }) {
             ))}
           </div>
         ) : (
-          <p className="helper">
-            Shtoni printerët termikë me kabllo rrjeti ose WiFi (ESC/POS, porta 9100). Pa printer rrjeti,
-            fletët printohen nga shfletuesi i pajisjes së repartit.
-          </p>
+          !found.length && (
+            <p className="helper">
+              {status?.configured
+                ? "Kompjuteri i printimit i gjen vetë printerët e ndezur në rrjet dhe ata USB: shfaqen këtu brenda një minute."
+                : "Lidhni kompjuterin e printimit (më poshtë) dhe printerët e lokalit shfaqen këtu vetë."}{" "}
+              Pa printer rrjeti, fletët printohen nga shfletuesi i pajisjes së repartit.
+            </p>
+          )
         )}
       </section>
       <PrintComputer status={status} notify={notify} />

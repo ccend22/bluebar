@@ -268,7 +268,7 @@ test("USB printers: saved as usb:<queue>, printed raw through lp, optionally wit
   await app.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${app.server.address().port}`;
   const home = await mkdtemp(join(tmpdir(), "bluebar-usb-"));
-  let agent;
+  let agent, scanned;
   try {
     // Validation: a queue name keeps its case; anything else in "usb:" is refused.
     const base = { name: "Arka", port: 9100, width: 42, departments: [], receipts: true };
@@ -287,7 +287,7 @@ test("USB printers: saved as usb:<queue>, printed raw through lp, optionally wit
     await api("POST", "/api/print/test", { printerId: 1 });
 
     // The agent reports its local printers; the manager's form lists them.
-    const auth = { authorization: `Bearer ${key}`, "x-bluebar-venue": "bluebar", "x-bluebar-usb": "GEZHI_micro_printer,Other,bad name" };
+    const auth = { authorization: `Bearer ${key}`, "x-bluebar-venue": "bluebar", "x-bluebar-usb": "GEZHI_micro_printer,Other,bad;name" };
     const line = await (await api("GET", "/api/print/jobs?format=lines", undefined, auth)).text();
     assert.deepEqual((await (await api("GET", "/api/print/status")).json()).usbPrinters, ["GEZHI_micro_printer", "Other"]);
     const bytes = Buffer.from(line.split(" ")[3], "base64");
@@ -306,7 +306,9 @@ test("USB printers: saved as usb:<queue>, printed raw through lp, optionally wit
     await writeFile(join(home, ".bluebar-print", "config"), `URL='${url}'\nVENUE='bluebar'\nKEY='${key}'\n`);
     const sh = installer("sh", url, "C".repeat(32));
     const agentScript = sh.split("<<'AGENT'\n")[1].split("\nAGENT\n")[0];
-    agent = spawn("bash", ["-c", agentScript], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}` }, stdio: "ignore" });
+    scanned = net.createServer((socket) => socket.end());
+    await new Promise((resolve, reject) => scanned.once("error", reject).listen(9100, "127.0.0.1", resolve));
+    agent = spawn("bash", ["-c", agentScript], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, SCAN: "127.0.0" }, stdio: "ignore" });
     let args = "";
     for (let i = 0; i < 300 && !args; i++) {
       await new Promise((r) => setTimeout(r, 100));
@@ -314,8 +316,18 @@ test("USB printers: saved as usb:<queue>, printed raw through lp, optionally wit
     }
     assert.match(args, /^-d GEZHI_micro_printer -o raw /);
     assert.deepEqual(await read(join(home, "lp-data")), bytes, "lp receives BlueBar's exact bytes");
+
+    // The agent also finds the network printers around it (SCAN: only the loopback network
+    // here) and BlueBar lists them, ready to add.
+    let found = [];
+    for (let i = 0; i < 100 && !found.includes("127.0.0.1"); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      found = (await (await api("GET", "/api/print/status")).json()).networkPrinters;
+    }
+    assert.deepEqual(found, ["127.0.0.1"]);
   } finally {
     agent?.kill();
+    await scanned?.close();
     await rm(home, { recursive: true, force: true });
     await app.close();
     await db.close();
@@ -337,4 +349,52 @@ test("a printer without a working cutter is never sent a cut, and feeds further 
 
 test("printed text can't carry printer commands: control characters are dropped", () => {
   assert.deepEqual(textBytes("Kafe\x1bp\x00\x01\x1d(k X"), [...Buffer.from("Kafep(k X")]);
+});
+
+test("found printers: Windows queue names, LAN addresses only, and a test slip before adding", async () => {
+  const { createAgentKey } = await import("./printing.js");
+  const db = new PGlite();
+  const query = (sql, params) => (params ? db.query(sql, params) : db.exec(sql).then((r) => r.at(-1) || { rows: [] }));
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  await migrate(pool);
+  const manager = await createManager(pool, "boss");
+  const app = buildApp({ pool, origins: [], allowedHosts: ["127.0.0.1"] });
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  const url = `http://127.0.0.1:${app.server.address().port}`;
+  try {
+    const cookie = (await fetch(`${url}/api/auth/manager-login`, {
+      method: "POST", headers: { "x-bluebar-client": "1", "content-type": "application/json" }, body: JSON.stringify({ pin: manager.pin }),
+    })).headers.get("set-cookie").split(";")[0];
+    const api = (method, path, body, headers = {}) =>
+      fetch(url + path, { method, headers: { "x-bluebar-client": "1", cookie, "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
+    const key = await createAgentKey(pool);
+    const agent = {
+      authorization: `Bearer ${key}`, "x-bluebar-venue": "bluebar",
+      "x-bluebar-usb": "EPSON%20TM-T20II%20Receipt,Microsoft%20Print%20to%20PDF%3B,bad%",
+      "x-bluebar-found": "192.168.1.50,8.8.8.8,192.168.1.50,nope",
+    };
+    const jobs = () => api("GET", "/api/print/jobs?format=lines", undefined, agent).then((r) => r.text());
+    assert.equal(await jobs(), "");
+    const status = await (await api("GET", "/api/print/status")).json();
+    assert.deepEqual(status.usbPrinters, ["EPSON TM-T20II Receipt"], "spaces kept, ';' and broken escapes dropped");
+    assert.deepEqual(status.networkPrinters, ["192.168.1.50"], "public and repeated addresses dropped");
+
+    // A test slip goes only to a printer the agent found, as a narrow slip without a cut.
+    assert.equal((await api("POST", "/api/print/test", { host: "192.168.1.99" })).status, 404);
+    assert.equal((await api("POST", "/api/print/test", { host: "192.168.1.50" })).status, 200);
+    assert.equal((await api("POST", "/api/print/test", { host: "usb:EPSON TM-T20II Receipt" })).status, 200);
+    const lines = (await jobs()).split("\n").map((l) => l.split(" "));
+    assert.deepEqual(lines.map((l) => [l[1], l[2]]), [["192.168.1.50", "9100"], ["usb:EPSON%20TM-T20II%20Receipt", "9100"]]);
+    const slip = Buffer.from(lines[0][3], "base64");
+    assert.ok(has(slip, "PRINTERI U GJET") && has(slip, "192.168.1.50"));
+    assert.ok(!slip.includes(Buffer.from([0x1d, 0x56])), "no cut");
+
+    // The Windows queue name is a valid printer to save.
+    const saved = applyCommand(initialState(), "printer.save", { name: "Arka", host: "usb:EPSON TM-T20II Receipt", departments: [], receipts: true }).state;
+    assert.equal(saved.printers[0].host, "usb:EPSON TM-T20II Receipt");
+    assert.throws(() => applyCommand(initialState(), "printer.save", { name: "Arka", host: "usb: leading space", departments: [], receipts: true }));
+  } finally {
+    await app.close();
+    await db.close();
+  }
 });

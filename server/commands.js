@@ -55,15 +55,20 @@ const nextId = (items) => Math.max(0, ...items.map((x) => x.id)) + 1;
 // The print agent opens a raw TCP connection to this address from inside the venue,
 // so only LAN addresses are accepted — never a public host.
 // A USB printer on the print computer is "usb:" + its system print-queue name.
-export const USB_QUEUE = /^usb:[A-Za-z0-9_.-]{1,60}$/;
+// Windows names its queues with spaces and brackets ("EPSON TM-T20II Receipt", "POS-80 (1)").
+export const USB_QUEUE = /^usb:[A-Za-z0-9_.()#-](?:[A-Za-z0-9 _.()#-]{0,58}[A-Za-z0-9_.()#-])?$/;
+export const lanIp = (host) => {
+  const ip = String(host).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)?.slice(1).map(Number);
+  return Boolean(
+    ip &&
+    ip.every((n) => n <= 255) &&
+    (ip[0] === 10 || ip[0] === 127 || (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31) || (ip[0] === 192 && ip[1] === 168)),
+  );
+};
 const printerHost = (v) => {
   if (typeof v === "string" && USB_QUEUE.test(v.trim())) return v.trim();
   const host = typeof v === "string" ? v.trim().toLowerCase() : "";
-  const ip = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)?.slice(1).map(Number);
-  const lan =
-    ip &&
-    ip.every((n) => n <= 255) &&
-    (ip[0] === 10 || ip[0] === 127 || (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31) || (ip[0] === 192 && ip[1] === 168));
+  const lan = lanIp(host);
   if (!lan && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(local|lan)$/.test(host))
     fail("Vendosni IP-në lokale të printerit, p.sh. 192.168.1.50.");
   return host;

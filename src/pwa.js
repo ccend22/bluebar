@@ -55,6 +55,31 @@ export function useOnline() {
   return online;
 }
 
+// The page's entry script is named by content hash, so a deploy changes it. A device left
+// open all day (the till) asks the server every few minutes, and whenever it's brought
+// back to the screen, whether the page now points to a different script.
+const entry = (root) => root.querySelector('script[type="module"][src^="/assets/"]')?.getAttribute("src");
+export function useUpdate() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const current = entry(document);
+    if (!current || !import.meta.env.PROD) return;
+    const check = () =>
+      fetch("/", { cache: "no-cache" })
+        .then((r) => (r.ok ? r.text() : null))
+        .then((html) => {
+          const latest = html && entry(new DOMParser().parseFromString(html, "text/html"));
+          if (latest && latest !== current) setReady(true);
+        })
+        .catch(() => {}); // offline: try again next time
+    const timer = setInterval(check, 5 * 60 * 1000);
+    const visible = () => document.visibilityState === "visible" && check();
+    document.addEventListener("visibilitychange", visible);
+    return () => (clearInterval(timer), document.removeEventListener("visibilitychange", visible));
+  }, []);
+  return ready;
+}
+
 const standalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 // iPadOS reports itself as a Mac; touch support gives it away.

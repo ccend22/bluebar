@@ -32,7 +32,7 @@ import { Reports } from "./Reports.jsx";
 import { Orders } from "./Orders.jsx";
 import { Stations, useStationPrinting } from "./Stations.jsx";
 import { TableOrder } from "./TableOrder.jsx";
-import { useInstall, useOnline } from "./pwa.js";
+import { useInstall, useOnline, useUpdate } from "./pwa.js";
 import { fetchSession, fiscalizeInvoice, logout, reprintDocument, setUnauthorizedHandler } from "./api.js";
 import {
   Icon,
@@ -314,6 +314,7 @@ function App({ user, onLogout, onUserChange }) {
   const database = useDatabase();
   const online = useOnline();
   const installOffer = useInstall();
+  const updateReady = useUpdate();
   const desktopDialog = useRef(null);
   const { state } = database;
   const [page, setPage] = useState("Tavolinat"),
@@ -1109,6 +1110,15 @@ function App({ user, onLogout, onUserChange }) {
                 <span>
                   Pa lidhje me internetin. Porositë dhe pagesat nuk ruhen derisa të rikthehet lidhja.
                 </span>
+              </div>
+            )}
+            {updateReady && (
+              <div className="notice install-offer" role="status">
+                <Icon name="info" />
+                <span>Ka një version të ri të BlueBar. Rifreskoni kur të keni mbaruar porosinë që keni në dorë.</span>
+                <button className="primary" onClick={() => window.location.reload()} disabled={database.saving}>
+                  Rifresko
+                </button>
               </div>
             )}
             {installOffer && (

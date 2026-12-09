@@ -93,6 +93,8 @@ export const fetchPrintStatus = () => request("/print/status");
 // A one-time code (10 min) that pairs a venue computer for printing.
 export const createPrintPairing = () => send("POST", "/print/pairing");
 export const testPrinter = (printerId) => send("POST", "/print/test", { printerId });
+// A test slip for a printer the print computer found but nobody added yet.
+export const probePrinter = (host) => send("POST", "/print/test", { host });
 // { queued: false } means no network printer covers it: print from the browser instead.
 export const reprintDocument = (kind, id) => send("POST", "/print/reprint", { kind, id: String(id) });
 // The business's own BlueBill token: write-only — the server only ever returns its hint.

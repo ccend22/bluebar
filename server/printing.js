@@ -66,7 +66,7 @@ export async function agentKeyValid(db, key) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 export async function agentStatus(db) {
-  const row = (await db.query("SELECT last_seen, usb_printers FROM bluebar.print_agent WHERE id = 1")).rows[0];
+  const row = (await db.query("SELECT last_seen, usb_printers, network_printers FROM bluebar.print_agent WHERE id = 1")).rows[0];
   const pending = (
     await db.query(
       `SELECT count(*)::integer AS n FROM bluebar.print_jobs
@@ -84,6 +84,7 @@ export async function agentStatus(db) {
     configured: Boolean(row),
     lastSeen: row?.last_seen ? new Date(row.last_seen).toISOString() : null,
     usbPrinters: row?.usb_printers ?? [],
+    networkPrinters: row?.network_printers ?? [],
     pending,
     failing,
   };
@@ -100,6 +101,14 @@ export async function enqueueTest(db, printerId) {
   const found = (await db.query("SELECT id FROM bluebar.printers WHERE id = $1", [printerId])).rows[0];
   if (found) await enqueue(db, found.id, "test", found.id);
   return Boolean(found);
+}
+// A test slip for a printer the print computer found but nobody added yet: only to an
+// address it reported, never to one typed in here.
+export async function enqueueProbe(db, host) {
+  const row = (await db.query("SELECT usb_printers, network_printers FROM bluebar.print_agent WHERE id = 1")).rows[0];
+  const known = row && (host.startsWith("usb:") ? row.usb_printers.includes(host.slice(4)) : row.network_printers.includes(host));
+  if (known) await db.query("INSERT INTO bluebar.print_jobs(id, kind, ref) VALUES($1, 'probe', $2)", [randomUUID(), host]);
+  return Boolean(known);
 }
 // Reprint through the network printer when one covers this document; false tells the
 // client to fall back to the browser's print dialog.
@@ -333,18 +342,29 @@ async function testDocument(db, printerId) {
   ];
 }
 
-// Called by the agent every couple of seconds; doubles as its heartbeat. usbPrinters:
-// the print queues the agent's computer reported (null when it didn't say).
-export async function pendingJobs(db, venueName, usbPrinters = null) {
+const probeDocument = (host) => [
+  { type: "title", text: "BlueBar" },
+  { type: "center", text: "PRINTERI U GJET" },
+  { type: "rule" },
+  { type: "big", text: host.startsWith("usb:") ? `USB ${host.slice(4)}` : host },
+  { type: "text", text: "Shkronjat: ë Ë ç Ç" },
+  { type: "rule" },
+  { type: "center", text: "Shtojeni te BlueBar > Cilësimet > Printerët." },
+];
+
+// Called by the agent every couple of seconds; doubles as its heartbeat. usbPrinters /
+// networkPrinters: what the agent's computer found (null when it didn't say).
+export async function pendingJobs(db, venueName, usbPrinters = null, networkPrinters = null) {
   await db.query(
-    "UPDATE bluebar.print_agent SET last_seen = now(), usb_printers = COALESCE($1, usb_printers) WHERE id = 1",
-    [usbPrinters],
+    `UPDATE bluebar.print_agent SET last_seen = now(), usb_printers = COALESCE($1, usb_printers),
+       network_printers = COALESCE($2, network_printers) WHERE id = 1`,
+    [usbPrinters, networkPrinters],
   );
   const rows = (
     await db.query(
       `SELECT j.*, p.host, p.port, p.width, p.ascii, p.cutter, i.fiscal_status
        FROM bluebar.print_jobs j
-       JOIN bluebar.printers p ON p.id = j.printer_id
+       LEFT JOIN bluebar.printers p ON p.id = j.printer_id
        LEFT JOIN bluebar.invoices i ON j.kind = 'invoice' AND i.id::text = j.ref
        WHERE j.printed_at IS NULL AND j.created_at > now() - interval '${MAX_AGE}'
        ORDER BY j.created_at
@@ -355,6 +375,12 @@ export async function pendingJobs(db, venueName, usbPrinters = null) {
   for (const j of rows) {
     if (j.wait_fiscal && j.fiscal_status === "pa_fiskalizuar" && Date.now() - new Date(j.created_at) < FISCAL_WAIT_MS)
       continue;
+    if (j.kind === "probe") {
+      // Narrowest paper and no cut: it prints right on any receipt printer.
+      const printer = { host: j.ref, port: 9100, width: 32, ascii: false, cutter: false };
+      jobs.push({ id: j.id, printer, document: probeDocument(j.ref) });
+      continue;
+    }
     const document =
       j.kind === "invoice"
         ? await invoiceDocument(db, j.ref, venueName)

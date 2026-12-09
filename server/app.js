@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 import { resolveVenue, tenantPool, registerVenue, publicVenue, validateNetworks, spendBudget } from "./tenants.js";
 import { installer } from "./installers.js";
 import { encode } from "../public/bluebar-print.mjs";
-import { AppError } from "./commands.js";
+import { AppError, USB_QUEUE, lanIp } from "./commands.js";
 import { readSnapshot, readRevision, bumpRevision, execute, executeOrderPatch, setInvoiceFiscalResult, auditPayload } from "./repository.js";
 import { seal, open } from "./secretBox.js";
 import { checkBlueBillConnection, fiscalizeInvoice, FISCAL_FAILURE_MESSAGES } from "./bluebill.js";
@@ -25,6 +25,7 @@ import {
   createPairing,
   redeemPairing,
   enqueueReprint,
+  enqueueProbe,
   enqueueTest,
   finishJob,
   pendingJobs,
@@ -1110,18 +1111,27 @@ export function buildApp({
       throw new AppError("Çelësi i agjentit të printimit është i pavlefshëm.", 401);
   };
   app.get("/api/print/jobs", { preValidation: printAgent }, async (request, reply) => {
-    // "x-bluebar-usb: queue1,queue2": the print computer's local printers, offered in the form.
-    const usb = request.headers["x-bluebar-usb"];
-    const usbPrinters =
-      typeof usb === "string"
-        ? usb.split(",").map((q) => q.trim()).filter((q) => /^[A-Za-z0-9_.-]{1,60}$/.test(q)).slice(0, 20)
-        : null;
-    const jobs = await pendingJobs(request.db, request.venue.name, usbPrinters);
+    // What the print computer found, offered in the form: "x-bluebar-usb: queue1,queue2"
+    // (its own print queues, each URL-encoded) and "x-bluebar-found: 192.168.1.50,…"
+    // (network printers answering on port 9100). null when the agent doesn't say.
+    const list = (name, valid) => {
+      const value = request.headers[name];
+      if (typeof value !== "string") return null;
+      const items = value.split(",").map((q) => {
+        try { return decodeURIComponent(q).trim(); } catch { return ""; }
+      });
+      return [...new Set(items.filter(valid))].slice(0, 20);
+    };
+    const usbPrinters = list("x-bluebar-usb", (q) => USB_QUEUE.test(`usb:${q}`));
+    const networkPrinters = list("x-bluebar-found", lanIp);
+    const jobs = await pendingJobs(request.db, request.venue.name, usbPrinters, networkPrinters);
     if (request.query.format !== "lines") return { jobs };
-    // For the script agents (bash/PowerShell): "id host port base64(ESC/POS)" per line.
+    // For the script agents (bash/PowerShell): "id host port base64(ESC/POS)" per line. A
+    // Windows queue name can hold spaces: it travels URL-encoded ("usb:EPSON%20TM-T20").
+    const field = (host) => (host.startsWith("usb:") ? `usb:${encodeURIComponent(host.slice(4))}` : host);
     reply.type("text/plain; charset=utf-8");
     return jobs
-      .map((j) => `${j.id} ${j.printer.host} ${j.printer.port} ${encode(j.document, j.printer.width, { ascii: j.printer.ascii, cut: j.printer.cutter }).toString("base64")}`)
+      .map((j) => `${j.id} ${field(j.printer.host)} ${j.printer.port} ${encode(j.document, j.printer.width, { ascii: j.printer.ascii, cut: j.printer.cutter }).toString("base64")}`)
       .join("\n");
   });
   // Pairing a venue computer: the manager gets a one-time code; the installer that
@@ -1171,10 +1181,14 @@ export function buildApp({
   }));
   app.post("/api/print/test", {
     preValidation: session("manager"),
-    schema: { body: { type: "object", additionalProperties: false, required: ["printerId"],
-      properties: { printerId: { type: "integer", minimum: 1 } } } },
+    // printerId: a saved printer. host: one the print computer found but nobody added yet.
+    schema: { body: { type: "object", additionalProperties: false,
+      properties: { printerId: { type: "integer", minimum: 1 }, host: { type: "string", maxLength: 80 } } } },
   }, async (request) => {
-    if (!(await enqueueTest(request.db, request.body.printerId))) throw new AppError("Printeri nuk ekziston.", 404);
+    const { printerId, host } = request.body;
+    if (host !== undefined) {
+      if (!(await enqueueProbe(request.db, host))) throw new AppError("Ky printer nuk u gjet nga kompjuteri i printimit.", 404);
+    } else if (!(await enqueueTest(request.db, printerId))) throw new AppError("Printeri nuk ekziston.", 404);
     return { queued: true };
   });
   app.post("/api/print/reprint", {

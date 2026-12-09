@@ -3814,6 +3814,13 @@ textarea { width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--lin
   display: grid;
   gap: 10px;
 }
+/* Printers the print computer found, not added yet: above the saved ones. */
+.printer-found {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.printer-found .printer-card { border-style: dashed; }
 .printer-card {
   display: flex;
   justify-content: space-between;

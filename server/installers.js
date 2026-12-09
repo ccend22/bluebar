@@ -54,14 +54,39 @@ deliver() {
     *) send "$1" "$2" "$3" ;;
   esac
 }
+# The local networks (a.b.c of this computer's private addresses). SCAN overrides them.
+nets() {
+  if [ -n "$SCAN" ]; then echo "$SCAN"; return; fi
+  { ip -4 -o addr show 2>/dev/null || ifconfig 2>/dev/null; } | grep -oE 'inet (addr:)?[0-9.]+' | grep -oE '[0-9.]+$' |
+    grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | sed 's/\.[0-9]*$//' | sort -u
+}
+# Every address in those networks that answers on port 9100: a receipt printer.
+# ponytail: only this computer's /24; a venue on a bigger network types the IP once.
+scan() {
+  : > "$DIR/found"
+  for NET in $(nets); do
+    for I in $(seq 1 254); do
+      ( exec 3<>"/dev/tcp/$NET.$I/9100" && echo "$NET.$I" >> "$DIR/found" ) 2>/dev/null &
+    done
+  done
+  sleep 2
+  kill $(jobs -p) 2>/dev/null
+  wait 2>/dev/null
+  FOUND=$(head -20 "$DIR/found" | tr '\n' ',')
+}
+NEXT_SCAN=0
 echo "$(now) BlueBar Print — po pret fletë…"
 while true; do
   # Read every round: pairing again rewrites it, no restart needed.
   . "$DIR/config"
-  # This computer's printers (e.g. a USB receipt printer), offered in BlueBar's printer form.
-  USB=$(lpstat -e 2>/dev/null | tr '
-' ',')
-  AUTH=(-H "x-bluebar-client: 1" -H "x-bluebar-venue: $VENUE" -H "authorization: Bearer $KEY" -H "x-bluebar-usb: $USB")
+  # Once a minute: this computer's printers (e.g. a USB receipt printer) and the network
+  # printers around it, offered in BlueBar's printer form.
+  if [ "$SECONDS" -ge "$NEXT_SCAN" ]; then
+    USB=$(lpstat -e 2>/dev/null | tr '\n' ',')
+    scan
+    NEXT_SCAN=$((SECONDS + 60))
+  fi
+  AUTH=(-H "x-bluebar-client: 1" -H "x-bluebar-venue: $VENUE" -H "authorization: Bearer $KEY" -H "x-bluebar-usb: $USB" -H "x-bluebar-found: $FOUND")
   if JOBS=$(curl -fsS -m 15 "$URL/api/print/jobs?format=lines" "${"$"}{AUTH[@]}"); then
     FAILED=" "
     while read -r ID HOST PORT DATA; do
@@ -147,8 +172,67 @@ $agent = @'
 $mutex = New-Object System.Threading.Mutex($false, 'Local\BlueBarPrint')
 if (-not $mutex.WaitOne(0)) { exit }
 $Dir = Join-Path $env:LOCALAPPDATA 'BlueBar'
+# A printer on this computer (USB) takes the bytes raw through its Windows print queue.
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class BlueBarRaw {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  public class DocInfo { public string Name; public string Output; public string Type; }
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string name, out IntPtr h, IntPtr d);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern int StartDocPrinter(IntPtr h, int level, [In, MarshalAs(UnmanagedType.LPStruct)] DocInfo di);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool EndDocPrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool StartPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool EndPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool WritePrinter(IntPtr h, byte[] data, int count, out int written);
+  public static void Send(string name, byte[] data) {
+    IntPtr h;
+    if (!OpenPrinter(name, out h, IntPtr.Zero)) throw new Exception("Printeri nuk u gjet: " + name);
+    try {
+      DocInfo di = new DocInfo(); di.Name = "BlueBar"; di.Type = "RAW";
+      if (StartDocPrinter(h, 1, di) == 0) throw new Exception("Printeri nuk pranoi fletën.");
+      try {
+        StartPagePrinter(h);
+        int written;
+        if (!WritePrinter(h, data, data.Length, out written) || written != data.Length) throw new Exception("Printeri nuk e mori fletën.");
+        EndPagePrinter(h);
+      } finally { EndDocPrinter(h); }
+    } finally { ClosePrinter(h); }
+  }
+}
+"@
+# This computer's printers, minus the ones that only make files (PDF, XPS, OneNote, fax).
+function Find-Queues {
+  $names = Get-CimInstance Win32_Printer | Where-Object { $_.Name -notmatch 'PDF|XPS|OneNote|Fax' -and $_.PortName -notmatch '^(PORTPROMPT|nul|FILE|SHRFAX)' } | ForEach-Object { $_.Name }
+  ($names | Where-Object { $_ -match '^[A-Za-z0-9_.()#-]([A-Za-z0-9 _.()#-]{0,58}[A-Za-z0-9_.()#-])?$' } | ForEach-Object { [Uri]::EscapeDataString($_) }) -join ','
+}
+# Every address in this computer's local networks that answers on port 9100: a receipt printer.
+# ponytail: only this computer's /24; a venue on a bigger network types the IP once.
+function Find-Printers {
+  $nets = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+    Where-Object { $_.OperationalStatus -eq 'Up' } |
+    ForEach-Object { $_.GetIPProperties().UnicastAddresses } |
+    Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' } |
+    ForEach-Object { $_.Address.ToString() } |
+    Where-Object { $_ -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' } |
+    ForEach-Object { $_ -replace '\.\d+$', '' } | Select-Object -Unique
+  $found = @()
+  foreach ($net in $nets) {
+    $probes = foreach ($i in 1..254) {
+      $client = New-Object System.Net.Sockets.TcpClient
+      @{ Ip = "$net.$i"; Client = $client; Task = $client.ConnectAsync("$net.$i", 9100) }
+    }
+    Start-Sleep -Milliseconds 2000
+    foreach ($p in $probes) {
+      if ($p.Task.Status -eq 'RanToCompletion') { $found += $p.Ip }
+      $p.Client.Close()
+    }
+  }
+  ($found | Select-Object -First 20) -join ','
+}
 function Send-Job($address, $port, [byte[]]$bytes) {
-  if ($address -like 'usb:*') { throw 'USB printers are not supported on Windows yet' }
+  if ($address -like 'usb:*') { [BlueBarRaw]::Send([Uri]::UnescapeDataString($address.Substring(4)), $bytes); return }
   $client = New-Object System.Net.Sockets.TcpClient
   try {
     if (-not $client.ConnectAsync($address, [int]$port).Wait(5000)) { throw 'timeout' }
@@ -157,10 +241,17 @@ function Send-Job($address, $port, [byte[]]$bytes) {
     $stream.Flush()
   } finally { $client.Close() }
 }
+$nextScan = Get-Date
 while ($true) {
   # Read every round: pairing again rewrites it, no restart needed.
   $cfg = Get-Content (Join-Path $Dir 'config.txt')
-  $headers = @{ 'x-bluebar-client' = '1'; 'x-bluebar-venue' = $cfg[1]; 'authorization' = ('Bearer ' + $cfg[2]) }
+  # Once a minute: the printers on this computer and on the network, for BlueBar's form.
+  if ((Get-Date) -ge $nextScan) {
+    try { $usb = Find-Queues } catch { $usb = '' }
+    try { $found = Find-Printers } catch { $found = '' }
+    $nextScan = (Get-Date).AddMinutes(1)
+  }
+  $headers = @{ 'x-bluebar-client' = '1'; 'x-bluebar-venue' = $cfg[1]; 'authorization' = ('Bearer ' + $cfg[2]); 'x-bluebar-usb' = $usb; 'x-bluebar-found' = $found }
   try {
     $text = Invoke-RestMethod -UseBasicParsing -Uri ($cfg[0] + '/api/print/jobs?format=lines') -Headers $headers -TimeoutSec 15
     $failed = @{}
