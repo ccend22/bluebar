@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useConfirm } from "./ConfirmDialog.jsx";
-import { bill, money } from "./domain.js";
+import { bill, isStaff, money } from "./domain.js";
 import { Empty, Icon, Search } from "./components.jsx";
 import { ChoiceField } from "./ChoiceField.jsx";
 import { WaiterPatternEditor } from "./PatternPad.jsx";
@@ -49,7 +49,8 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
     });
     if (accepted) await update("waiter.delete", { waiterId: w.id }, `${w.name} u fshi nga ekipi.`);
   };
-  const team = state.waiters.filter((w) => !w.deleted);
+  // "Menaxheri" is the manager's own orders, not staff: they sign in with their own account.
+  const team = state.waiters.filter((w) => !w.deleted && isStaff(w));
   const shown = team.filter((w) => w.name.toLocaleLowerCase("sq").includes(query.trim().toLocaleLowerCase("sq")));
   const active = shown.filter((w) => w.active), inactive = shown.filter((w) => !w.active);
   const noPin = team.filter((w) => w.active && !w.hasPin);
@@ -180,7 +181,7 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
       <div className="st-head">
         <div>
           <h2>Ekipi</h2>
-          <p>{team.filter((w) => w.active).length} aktivë{team.some((w) => !w.active) ? ` · ${team.filter((w) => !w.active).length} joaktivë` : ""} · Hyjnë me PIN-in e tyre, vetëm nga rrjeti i lokalit</p>
+          <p>{team.filter((w) => w.active).length} aktivë{team.some((w) => !w.active) ? ` · ${team.filter((w) => !w.active).length} joaktivë` : ""} · Hyjnë me PIN-in e tyre, vetëm nga Wi-Fi i lokalit</p>
         </div>
         <div className="st-tools">
           {team.length > 4 && <Search label="Kërko kamarier" placeholder="Kërko…" value={query} onChange={setQuery} />}
@@ -204,7 +205,7 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
       )}
       {!shown.length && (
         <Empty icon="people" title={team.length ? "Nuk u gjet asnjë kamarier" : "Ndërtoni ekipin tuaj"}>
-          {team.length ? "Provoni një emër tjetër." : 'Shtypni "Shto kamarier": emri, PIN-i dhe salla ku punon.'}
+          {team.length ? "Provoni një emër tjetër." : 'Si menaxher mund të merrni porosi edhe pa kamarierë. Për stafin shtypni "Shto kamarier": emri, PIN-i dhe salla ku punon.'}
         </Empty>
       )}
       <p className="helper st-foot">Pas 5 përpjekjeve të gabuara llogaria bllokohet për 15 minuta; një PIN ose pattern i ri e zhbllokon.</p>
@@ -233,8 +234,10 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
 }
 
 export function StaffOverview({ state, rooms, onEdit }) {
-  const team = state.waiters.filter((w) => !w.deleted && w.active);
   const today = (w) => state.invoices.filter((i) => i.waiter === w.id && isToday(i.date));
+  // The manager's own card only when they served today; the count is real staff.
+  const team = state.waiters.filter((w) => !w.deleted && w.active && (isStaff(w) || today(w).length || state.tables.some((t) => t.lines.length && t.waiter === w.id)));
+  const staffCount = team.filter(isStaff).length;
   // Busiest first: who has the floor right now.
   const sorted = [...team].sort((a, b) => state.tables.filter((t) => t.lines.length && t.waiter === b.id).length - state.tables.filter((t) => t.lines.length && t.waiter === a.id).length || a.name.localeCompare(b.name, "sq"));
   return (
@@ -242,7 +245,7 @@ export function StaffOverview({ state, rooms, onEdit }) {
       <div className="st-head">
         <div>
           <h2>Ekipi sot</h2>
-          <p>{team.length} kamarierë aktivë</p>
+          <p>{staffCount} kamarierë aktivë</p>
         </div>
         <div className="st-tools">
           <button type="button" onClick={onEdit}><Icon name="settings" size={16} /> Ndrysho te Cilësimet</button>
@@ -270,7 +273,7 @@ export function StaffOverview({ state, rooms, onEdit }) {
           );
         })}
       </div>
-      {!team.length && <Empty icon="people" title="Ende pa kamarierë">Shtojini te Cilësimet → Kamarierët.</Empty>}
+      {!staffCount && <Empty icon="people" title="Ende pa kamarierë">Shtojini te Cilësimet → Kamarierët.</Empty>}
     </section>
   );
 }

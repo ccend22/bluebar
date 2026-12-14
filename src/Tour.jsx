@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { venueSlug } from "./api.js";
 import { Icon } from "./components.jsx";
+import { isStaff } from "./domain.js";
 
 // First-run guide for managers: a pulsing dot on the button to use and a box beside it
 // saying what it's for, step by step through the main setup. Seen once per device and
@@ -10,9 +11,11 @@ export const tourSeenKey = `bluebar-tour-seen:${venueSlug}`;
 // What the guide checks off: [step it opens, label, done in this state, optional].
 const ITEMS = [
   ["products", "Produktet", (s) => s.products.length > 0],
-  ["departments", "Repartet dhe kategoritë", (s) => s.departments.length > 0 && s.categories.length > 0],
+  // Made by themselves with the first product, and the manager takes orders without staff:
+  // nice to have, not steps to finish.
+  ["departments", "Repartet dhe kategoritë", (s) => s.departments.length > 0 && s.categories.length > 0, true],
   ["floor", "Salla", (s) => s.tables.some((t) => t.active)],
-  ["waiters", "Kamarierët", (s) => s.waiters.some((w) => w.active)],
+  ["waiters", "Kamarierët", (s) => s.waiters.some((w) => w.active && isStaff(w)), true],
   ["printers", "Printerët", (s) => s.printers.length > 0, true],
   ["fiscal", "Fiskalizimi", (s) => Boolean(s.fiscal?.enabled), true],
 ];
@@ -24,7 +27,7 @@ const STEPS = [
   {
     list: true,
     title: "Mirë se vini në BlueBar",
-    text: "Gjashtë hapa për ta ngritur lokalin. Çdo hap merr ✓ sapo ta keni bërë. Mund ta mbyllni kurdo dhe ta rinisni nga \"Udhëzuesi\" lart.",
+    text: "Mjaftojnë dy hapa: produktet dhe salla. Të tjerat, kur t'ju duhen. Çdo hap merr ✓ sapo ta keni bërë. Mund ta mbyllni kurdo dhe ta rinisni nga \"Udhëzuesi\" lart.",
   },
   {
     item: "products", page: "Tavolinat", sel: "nav button", on: "Produktet",
@@ -40,22 +43,22 @@ const STEPS = [
   {
     item: "products", page: "Produktet", sel: ".title-actions button", on: "Shto produkt",
     title: "Ose një nga një",
-    text: "Emri, çmimi, kategoria dhe reparti ku përgatitet.",
+    text: "Mjaftojnë emri dhe çmimi: reparti dhe kategoria krijohen vetë.",
   },
   {
     item: "departments", page: "Cilësimet", tab: "Repartet dhe kategoritë", sel: ".settings-tabs button", on: "Repartet dhe kategoritë",
     title: "2. Repartet dhe kategoritë",
-    text: "Repartet: ku përgatitet porosia (bar, kuzhinë, ëmbëltore). Kategoritë: grupet e menusë.",
+    text: "Krijohen vetë me produktet. Këtu i riemërtoni ose shtoni të tjera: repartet (bar, kuzhinë) dhe kategoritë e menusë.",
   },
   {
     item: "floor", page: "Tavolinat", sel: "button", on: "Ndrysho sallën", alt: ["button", "Ndërto sallën"],
     title: "3. Salla",
-    text: "Vendosni tavolinat dhe zonat (Salla, Taraca) ashtu siç janë në lokal.",
+    text: "Shtoni tavolinat (\"Krijo 8 tavolina\" i shton me një prekje), pastaj i lëvizni ashtu siç janë në lokal.",
   },
   {
     item: "waiters", page: "Cilësimet", tab: "Kamarierët", sel: ".settings-tabs button", on: "Kamarierët",
     title: "4. Kamarierët",
-    text: "Shtoni çdo kamarier dhe jepini PIN-in e vet. Me të hyn në telefon dhe merr porosi.",
+    text: "Menaxheri merr porosi vetë. Kur keni staf, shtoni çdo kamarier me PIN-in e vet për ta hapur në telefon.",
   },
   {
     item: "printers", page: "Cilësimet", tab: "Printerët", sel: ".settings-tabs button", on: "Printerët",
@@ -78,12 +81,19 @@ export function Tour({ state, go, onClose }) {
   const [rect, setRect] = useState(null);
   const [alt, setAlt] = useState(false);
   const [, setSize] = useState("");
+  // The box's real height, measured before it is painted: centring on a guess put it low.
+  const [H, setH] = useState(180);
   const box = useRef(null);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
   const done = Object.fromEntries(ITEMS.map(([id, , ok]) => [id, ok(state)]));
   const required = ITEMS.filter((it) => !it[3]);
   const ready = required.filter(([id]) => done[id]).length;
+
+  useLayoutEffect(() => {
+    const h = box.current?.offsetHeight;
+    if (h && h !== H) setH(h);
+  });
 
   useEffect(() => {
     if (step.page) go(step.page, step.tab);
@@ -124,8 +134,7 @@ export function Tour({ state, go, onClose }) {
 
   // The box beside the target: right of it if it fits, else below, else above; always on screen.
   const W = Math.min(step.list ? 380 : 340, innerWidth - 32);
-  const H = box.current?.offsetHeight || 180;
-  let pos = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2 };
+  let pos = { left: (innerWidth - W) / 2, top: Math.max(16, (innerHeight - H) / 2) };
   if (rect) {
     const pad = 18;
     if (rect.left + rect.width + pad + W < innerWidth - 16) pos = { left: rect.left + rect.width + pad, top: rect.top + rect.height / 2 - H / 2 };
@@ -138,7 +147,7 @@ export function Tour({ state, go, onClose }) {
   const title = last ? (ready === required.length ? "Lokali është gati" : "Edhe pak") : step.title;
   const text = last
     ? ready === required.length
-      ? "Produktet, repartet, salla dhe kamarierët janë gati: mund të filloni shërbimin. Printerët dhe fiskalizimi mund të shtohen kur të doni."
+      ? "Produktet dhe salla janë gati: mund të filloni shërbimin. Kamarierët, printerët dhe fiskalizimi mund të shtohen kur të doni."
       : "Shtypni një hap pa ✓ për të vazhduar aty ku mbetët."
     : alt && step.altText ? step.altText : step.text;
 
@@ -149,7 +158,7 @@ export function Tour({ state, go, onClose }) {
         style={rect ? { top: rect.top - 6, left: rect.left - 6, width: rect.width + 12, height: rect.height + 12 } : undefined}
       />
       {rect && <span className="tour-dot" style={{ top: rect.top - 6, left: rect.left + rect.width + 6 }} />}
-      <div key={i} ref={box} className="tour-box" role="dialog" aria-labelledby="tour-title" style={{ ...pos, width: W }}>
+      <div key={i} ref={box} className="tour-box" role="dialog" aria-labelledby="tour-title" style={{ ...pos, width: W, ...(!rect && { transition: "none" }) }}>
         <div className="tour-head">
           <h2 id="tour-title">{title}</h2>
           {step.item && done[step.item] && (

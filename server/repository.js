@@ -221,6 +221,7 @@ export async function loadState(client) {
           receipts: x.receipts,
           ascii: x.ascii,
           cutter: x.cutter,
+          prebill: x.prebill,
           posId: x.pos_id,
         })),
       // Stations are retired: a ticket goes to its department and its till's printer.
@@ -480,9 +481,9 @@ export async function persist(client, previous, next) {
     await client.query("DELETE FROM bluebar.printers WHERE id=$1", [x.id]);
   for (const x of next.printers.filter((x) => changed(previous.printers.find((y) => y.id === x.id), x)))
     await client.query(
-      `INSERT INTO bluebar.printers(id,name,host,port,width,departments,receipts,ascii,cutter,pos_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       ON CONFLICT(id) DO UPDATE SET name=$2,host=$3,port=$4,width=$5,departments=$6,receipts=$7,ascii=$8,cutter=$9,pos_id=$10`,
-      [x.id, x.name, x.host, x.port, x.width, x.departments, x.receipts, x.ascii === true, x.cutter !== false, x.posId ?? null],
+      `INSERT INTO bluebar.printers(id,name,host,port,width,departments,receipts,ascii,cutter,pos_id,prebill) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       ON CONFLICT(id) DO UPDATE SET name=$2,host=$3,port=$4,width=$5,departments=$6,receipts=$7,ascii=$8,cutter=$9,pos_id=$10,prebill=$11`,
+      [x.id, x.name, x.host, x.port, x.width, x.departments, x.receipts, x.ascii === true, x.cutter !== false, x.posId ?? null, x.prebill === true],
     );
   for (const k of previous.pointsOfSale.filter((k) => !next.pointsOfSale.some((x) => x.id === k.id)))
     await client.query("DELETE FROM bluebar.points_of_sale WHERE id=$1", [k.id]);
@@ -524,6 +525,16 @@ export async function persist(client, previous, next) {
       await enqueue(stationPrinter(k), "ticket", k.id);
       await enqueue(stationPrinter(k, before.station), "moved", k.id);
     }
+  }
+  // "Para-fatura me çdo porosi": a new round also prints the table's pre-bill on its
+  // till's receipt printer, so the bill goes out with the order. One per table, however
+  // many departments the round reached.
+  const rounds = new Map();
+  for (const k of next.tickets)
+    if (k.kind === "order" && !previous.tickets.some((x) => x.id === k.id)) rounds.set(k.table, ticketPos(next, k));
+  for (const [tableId, posId] of rounds) {
+    const printer = printerFor(next.printers, posId);
+    if (printer?.prebill) await enqueue(printer, "bill", tableId);
   }
   const shiftPos = (id) => next.openShifts.find((s) => s.id === id)?.posId;
   for (const i of next.invoices.filter((i) => !previous.invoices.some((x) => x.id === i.id)))
@@ -648,6 +659,8 @@ export async function executeOrderPatch(pool, command, actor = null) {
   const { tableId, productId, waiterId, lineKey, course = 0, ...details } = command.payload || {};
   // A line named only by its key: the full path finds it.
   if (command.type === "order.remove" && productId === undefined && lineKey !== undefined) return execute(pool, command, actor);
+  // A manager's order with no waiter: the full path makes it the manager's own ("Menaxheri").
+  if (command.type === "order.add" && waiterId == null && actor?.role === "manager") return execute(pool, command, actor);
   if (!Number.isSafeInteger(tableId) || tableId < 1 ||
       !Number.isSafeInteger(productId) || productId < 1 ||
       (command.type === "order.add" && (!Number.isSafeInteger(waiterId) || waiterId < 1)))

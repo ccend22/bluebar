@@ -115,7 +115,7 @@ function PinLogin({ onSignedIn }) {
         {mode === "waiter" && selectedWaiter && waiterFlow !== "pin_only" && <p className="terminal-who">{selectedWaiter.name}</p>}
         {error && <p className="onboard-error" role="alert">{error}</p>}
         {blocked ? (
-          <p className="onboard-note">Kamarierët hyjnë vetëm nga rrjeti i lokalit. Menaxherët hyjnë nga skeda "Menaxher".</p>
+          <p className="onboard-note">Kamarierët hyjnë vetëm kur janë lidhur me Wi-Fi-n e lokalit. Menaxherët hyjnë nga skeda "Menaxher".</p>
         ) : mode === "waiter" && !waiters ? (
           <p className="onboard-note" role="status">Po ngarkohen kamarierët…</p>
         ) : mode === "waiter" && !waiters.waiters.length ? (

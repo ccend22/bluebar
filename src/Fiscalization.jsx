@@ -58,7 +58,7 @@ export function Fiscalization({ onChange }) {
   async function test() {
     await run(async () => {
       const r = await testBlueBill();
-      if (!r.connected) throw new Error(r.providerStatus ? "BlueBill nuk e pranon më këtë token. Vendosni një të ri." : "BlueBill nuk u arrit. Kontrolloni internetin.");
+      if (!r.connected) throw new Error(r.providerStatus ? "BlueBill nuk e pranon më këtë kod. Vendosni një të ri." : "BlueBill nuk u arrit. Kontrolloni internetin.");
       return null;
     }, "Lidhja me BlueBill funksionon.");
   }
@@ -128,13 +128,13 @@ export function Fiscalization({ onChange }) {
                     <a href={BLUEBILL_URL} target="_blank" rel="noopener noreferrer">
                       BlueBill
                     </a>{" "}
-                    dhe krijoni një API token për këtë lokal.
+                    dhe krijoni kodin e lidhjes për këtë lokal (te BlueBill quhet “API token”).
                   </li>
                   <li>Kopjojeni të plotë dhe ngjiteni më poshtë.</li>
                   <li>BlueBar e verifikon me BlueBill para se ta ruajë.</li>
                 </ol>
               )}
-              <Field label="API token nga BlueBill">
+              <Field label="Kodi i lidhjes nga BlueBill">
                 <input
                   type="password"
                   value={token}
@@ -148,7 +148,7 @@ export function Fiscalization({ onChange }) {
                   required
                 />
               </Field>
-              <p className="helper">Token-i ruhet i enkriptuar dhe nuk shfaqet më pas ruajtjes.</p>
+              <p className="helper">Kodi ruhet i fshehur dhe nuk shfaqet më pas ruajtjes.</p>
               <div className="fiscal-actions">
                 {editing && (
                   <button type="button" disabled={busy} onClick={() => (setEditing(false), setToken(""))}>
@@ -170,7 +170,7 @@ export function Fiscalization({ onChange }) {
                 {status.canSave && (
                   <button disabled={busy} onClick={() => setEditing(true)}>
                     <Icon name="edit" size={16} />
-                    {own ? "Ndrysho token-in" : "Vendos token-in e lokalit"}
+                    {own ? "Ndrysho kodin" : "Vendos kodin e lokalit"}
                   </button>
                 )}
               </div>

@@ -226,7 +226,7 @@ export function buildApp({
       const user = token && (await findSession(request.db, token));
       if (!user) throw new AppError("Sesioni ka skaduar. Hyni përsëri.", 401);
       if (user.role === "waiter" && !waiterIpOk(request))
-        throw new AppError("Kamarierët punojnë vetëm nga rrjeti i lokalit.", 403);
+        throw new AppError("Kamarierët punojnë vetëm kur janë lidhur me Wi-Fi-n e lokalit.", 403);
       if (roles.length && !roles.includes(user.role))
         throw new AppError("Nuk keni leje për këtë veprim.", 403);
       request.user = user;
@@ -1536,7 +1536,7 @@ export function buildApp({
     async (request, reply) => {
       requireDb();
       if (!waiterIpOk(request))
-        throw new AppError("Kamarierët hyjnë vetëm nga rrjeti i lokalit.", 403);
+        throw new AppError("Kamarierët hyjnë vetëm kur janë lidhur me Wi-Fi-n e lokalit. Menaxheri e zgjedh te Cilësimet → Stafi dhe hyrja.", 403);
       await attempt(request);
       if (request.venue.login_mode === "pattern")
         throw new AppError("Përdorni pattern për të hyrë.", 403);
@@ -1642,7 +1642,7 @@ export function buildApp({
     async (request, reply) => {
       requireDb();
       if (!waiterIpOk(request))
-        throw new AppError("Kamarierët hyjnë vetëm nga rrjeti i lokalit.", 403);
+        throw new AppError("Kamarierët hyjnë vetëm kur janë lidhur me Wi-Fi-n e lokalit. Menaxheri e zgjedh te Cilësimet → Stafi dhe hyrja.", 403);
       await attempt(request);
       if (request.venue.login_mode !== "pattern")
         throw new AppError("Hyrja me pattern nuk është aktive për këtë lokal.", 403);

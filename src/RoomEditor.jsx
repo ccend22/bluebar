@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useConfirm } from "./ConfirmDialog.jsx";
-import { MAX_SPAN, inRoom, openSpot, rectFits, rectOf, roomBox, sizeFor, spanOf } from "./floorGeometry.js";
+import { MAX_SPAN, inRoom, openSpot, rectFits, rectOf, roomBox, sizeFor, spanOf, spread } from "./floorGeometry.js";
 import { tableName } from "./domain.js";
 import { deleteFloorAsset, drawFloorAsset, saveFloorAsset, setFloorTexture, setTableSprite } from "./api.js";
 import { shrink } from "./OnlineMenu.jsx";
@@ -291,6 +291,37 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
     const x = ((e.clientX - box.left) / box.width) * 100, y = ((e.clientY - box.top) / box.height) * 100;
     if (x >= 0 && x <= 100 && y >= 0 && y <= 100) addObject(kind, { x, y }); // let go outside the room: nothing
   };
+  // "Ndrysho vendosjen": the tables over the room in a tidy pattern, another one each press
+  // (spread, floorGeometry.js); furniture and walls stay where they are. Drafted like any change:
+  // "Ruaj" keeps it. "Zhbëj" puts the room back as it was before the first press. An empty
+  // room (a new business) gets 8 tables first.
+  const [undo, setUndo] = useState(null);
+  const [layout, setLayout] = useState(0);
+  const starter = () => {
+    const first = Math.max(0, ...state.tables.map((x) => x.id), ...Object.values(changes.added).map((x) => x.number));
+    const kinds = [["Katror", 1, 1], ["Katror", 1, 1], ["Katror", 1, 1], ["Katror", 1, 1], ["Rreth", 1, 1], ["Rreth", 1, 1], ["Drejtkëndësh", 2, 1], ["Drejtkëndësh", 2, 1]];
+    return kinds.map(([shape, cols, rows], i) => ({
+      id: -(Date.now() + i), number: first + i + 1, label: "", area: room || areas[0] || "Salla", shape, seats: cols > 1 ? 6 : 4,
+      ...sizeFor(shape, cols, rows), rotation: 0, posX: 50, posY: 50, lines: [], active: true, waiter: null, sprite: null, tableColor: null, chairColor: null,
+    }));
+  };
+  const tidyRoom = () => {
+    if (!undo) setUndo({ added: changes.added, at: Object.fromEntries(tables.filter((x) => x.id > 0).map((x) => [x.id, { posX: x.posX, posY: x.posY }])) });
+    const fresh = tables.length ? [] : starter();
+    const moves = spread([...tables, ...fresh], layout);
+    setLayout(layout + 1);
+    for (const x of tables) if (moves[x.id]) onDraft(x.id, moves[x.id]);
+    if (fresh.length) changes.setAdded((added) => ({ ...added, ...Object.fromEntries(fresh.map((x) => [x.id, { ...x, ...moves[x.id] }])) }));
+    onSelect(null);
+    setObjectId(null);
+  };
+  const undoTidy = () => {
+    changes.setAdded(undo.added);
+    for (const [id, at] of Object.entries(undo.at)) onDraft(Number(id), at);
+    setUndo(null);
+    setLayout(0);
+    onSelect(null);
+  };
   const removeObject = async (o) => {
     if (await saveObjects(allObjects.filter((x) => x.id !== o.id))) setObjectId(null);
   };
@@ -318,6 +349,14 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
         <button type="button" className="primary" onClick={add}>
           <Icon name="plus" size={18} /> Shto tavolinë
         </button>
+        <button type="button" onClick={tidyRoom} title={tables.length ? "Çdo shtypje i vendos tavolinat ndryshe në sallë; mobiljet nuk lëvizin." : "8 tavolina të shpërndara në sallë. Pastaj i lëvizni, i ndryshoni ose i fshini."}>
+          <Icon name="sparkle" size={17} /> {tables.length ? "Ndrysho vendosjen" : "Krijo 8 tavolina"}
+        </button>
+        {undo && (
+          <button type="button" onClick={undoTidy}>
+            Zhbëj
+          </button>
+        )}
         {separate && zones.length > 1 && (
           <div className="tabs room-zones" role="group" aria-label="Salla që po ndryshoni">
             {zones.map((z) => (
@@ -325,14 +364,17 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
             ))}
           </div>
         )}
-        <label className="room-split">
-          <input
-            type="checkbox"
-            checked={separate}
-            onChange={(e) => setFloor("separate", e.target.checked, state.separateRooms === true)}
-          />
-          Çdo zonë sallë më vete
-        </label>
+        {/* Retired: one room for every zone. Only a venue that had it on still sees it, to turn it off. */}
+        {state.separateRooms === true && (
+          <label className="room-split">
+            <input
+              type="checkbox"
+              checked={separate}
+              onChange={(e) => setFloor("separate", e.target.checked, true)}
+            />
+            Çdo zonë sallë më vete
+          </label>
+        )}
         {/* How everyone sees the room on Tavolinat. */}
         <div className="tabs room-look" role="group" aria-label="Pamja e sallës">
           {[["3d", "3D"], ["flat", "E thjeshtë"]].map(([value, label]) => (

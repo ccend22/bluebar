@@ -114,15 +114,14 @@ test("departments route products by station, orthogonally to category", () => {
   const s = { ...initialState(), departments: ["Bar"] };
   // Case-insensitive duplicate, like categories.
   assert.throws(() => applyCommand(s, "department.create", { name: "bar" }));
-  // Referencing a department that doesn't exist yet is rejected.
-  assert.throws(() =>
-    applyCommand(s, "product.save", {
-      name: "Pica",
-      price: 500,
-      category: "Ushqim",
-      department: "Kuzhinë",
-    }),
-  );
+  // A department or category that doesn't exist yet is created with the product; the
+  // same name in other case is the existing one.
+  const made = applyCommand(s, "product.save", { name: "Pica", price: 500, category: "Pica", department: "Kuzhinë" }).state;
+  assert.deepEqual([made.departments, made.categories.includes("Pica")], [["Bar", "Kuzhinë"], true]);
+  assert.equal(applyCommand(s, "product.save", { name: "Birrë", price: 300, category: "pije", department: "BAR" }).state.products.at(-1).department, "Bar");
+  // A new business with nothing set up: the first product still saves, under "Menu" / "Bar".
+  const empty = applyCommand({ ...s, categories: [], departments: [] }, "product.save", { name: "Kafe", price: 100 }).state;
+  assert.deepEqual([empty.products.at(-1).category, empty.products.at(-1).department, empty.categories, empty.departments], ["Menu", "Bar", ["Menu"], ["Bar"]]);
   const withDept = applyCommand(s, "product.save", {
     name: "Shpritz",
     price: 350,
@@ -221,4 +220,20 @@ test("two tills in two zones, a bar station in each: tickets, bills and drawers 
   assert.equal(posOf(s, garden), 1);
   assert.deepEqual(order(garden.id, kafe, pica), { Bar: [null, 1], Kuzhinë: [3, 1] });
   assert.ok(configIssues(s).some((i) => i.level === "error" && i.group === "Stacionet" && i.text.includes('Bar në zonën "Kopshti"')));
+});
+test("a manager takes orders without any waiter: they are the manager's own, under \"Menaxheri\"", () => {
+  const s = { ...initialState(), waiters: [] };
+  const manager = { role: "manager", name: "manager" };
+  const first = applyCommand(s, "order.add", { tableId: 1, productId: 1 }, manager).state;
+  const own = first.waiters.find((w) => w.name === "Menaxheri");
+  assert.ok(own?.active);
+  assert.equal(first.tables.find((t) => t.id === 1).waiter, own.id);
+  // The next order (another table) is the same "Menaxheri", not a second one.
+  const second = applyCommand(first, "order.add", { tableId: 2, productId: 1 }, manager).state;
+  assert.equal(second.waiters.filter((w) => w.name === "Menaxheri").length, 1);
+  // A waiter still has to be one: no waiterId is no order.
+  assert.throws(() => applyCommand(s, "order.add", { tableId: 1, productId: 1 }, { role: "waiter", waiterId: 9 }));
+
+  // The name is the manager's: a real waiter called "Menaxheri" would be hidden from the team.
+  assert.throws(() => applyCommand(s, "waiter.create", { name: "menaxheri" }, manager), /vetë menaxheri/);
 });

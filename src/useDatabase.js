@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { fetchState, sendCommand, venueSlug } from "./api.js";
-import { addItem, findLine, withOpenShift } from "./domain.js";
+import { addItem, findLine, managerWaiter, withOpenShift } from "./domain.js";
 
 const empty = {
   products: [], categories: [], departments: [], waiters: [], tables: [], invoices: [], tickets: [], printers: [],
@@ -23,7 +23,9 @@ function changeOrder(state, type, payload) {
   const at = state.tables.find((item) => item.id === payload.tableId && item.active);
   if (at) state = withOpenShift(state, at);
   if (type === "order.add") {
-    const { tableId, productId, waiterId, ...details } = payload;
+    let { tableId, productId, waiterId, ...details } = payload;
+    // A manager ordering with no waiter: "Menaxheri", as the server does.
+    if (waiterId == null) ({ state, id: waiterId } = managerWaiter(state));
     return addItem(state, tableId, productId, waiterId, details);
   }
   const table = state.tables.find((item) => item.id === payload.tableId);

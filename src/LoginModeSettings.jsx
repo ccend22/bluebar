@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { saveLoginMode, saveManagerLogin, updateMyAccount } from "./api.js";
 import { Field, SectionHeading } from "./components.jsx";
+import { isStaff } from "./domain.js";
 
 const MODES = [
   {
@@ -60,8 +61,10 @@ export function LoginModeSettings({ venue, waiters = [] }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   // Who still lacks a PIN or a pattern, by name: a count alone ("3 kamarierët") read like the whole team.
-  const withoutPattern = waiters.filter((waiter) => waiter.active && !waiter.hasPattern).map((w) => w.name);
-  const withoutPin = waiters.filter((waiter) => waiter.active && !waiter.hasPin).map((w) => w.name);
+  // "Menaxheri" (the manager's own orders) signs in as the manager: it needs no PIN.
+  const staff = waiters.filter((w) => w.active && isStaff(w));
+  const withoutPattern = staff.filter((waiter) => !waiter.hasPattern).map((w) => w.name);
+  const withoutPin = staff.filter((waiter) => !waiter.hasPin).map((w) => w.name);
   const missingPatterns = withoutPattern.length;
   const missingPins = withoutPin.length;
   const names = (list) => (list.length > 3 ? `${list.slice(0, 3).join(", ")} dhe ${list.length - 3} të tjerë` : list.join(", "));

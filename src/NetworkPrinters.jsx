@@ -41,6 +41,7 @@ export function NetworkPrinters({ state, update, notify }) {
       width: Number(form.get("width")),
       departments: form.getAll("departments"),
       receipts: form.get("receipts") === "on",
+      prebill: form.get("prebill") === "on",
       ...(form.get("posId") && { posId: Number(form.get("posId")) }),
     };
     if (await update("printer.save", payload, editing.id ? "Printeri u ruajt." : "Printeri u shtua.")) setEditing(null);
@@ -55,6 +56,12 @@ export function NetworkPrinters({ state, update, notify }) {
     ...(status?.networkPrinters ?? []).map((ip) => ({ host: ip, label: ip, usb: false })),
     ...queues.map((q) => ({ host: `usb:${q}`, label: `USB · ${q.replaceAll("_", " ")}`, usb: true })),
   ].filter((f) => !state.printers.some((p) => p.host === f.host));
+  // One visible switch for the whole venue instead of a setting hidden in each printer.
+  const tills = state.printers.filter((p) => p.receipts);
+  const prebill = tills.length > 0 && tills.every((p) => p.prebill);
+  async function togglePrebill(on) {
+    for (const p of tills) await update("printer.save", { ...p, prebill: on }, on ? "Fatura do të dalë me çdo porosi." : "Fatura do të dalë vetëm kur paguhet.");
+  }
 
   return (
     <>
@@ -127,9 +134,9 @@ export function NetworkPrinters({ state, update, notify }) {
                 </>
               )
             ) : (
-              <div className="printer-address">
-                <Field label="IP e printerit" name="host" defaultValue={editing.host?.startsWith("usb:") ? "" : editing.host || ""} placeholder="192.168.1.50" required />
-                <Field label="Porta" name="port" type="number" min="1" max="65535" defaultValue={editing.port || 9100} />
+              <div>
+                <Field label="Adresa e printerit (IP)" name="host" defaultValue={editing.host?.startsWith("usb:") ? "" : editing.host || ""} placeholder="192.168.1.50" required />
+                <input type="hidden" name="port" value={editing.port || 9100} />
               </div>
             )}
             <fieldset className="printer-choice">
@@ -159,6 +166,15 @@ export function NetworkPrinters({ state, update, notify }) {
                 <strong>Faturat e arkës</strong>
               </label>
             </fieldset>
+            {editing.receipts && (
+              <label className="printer-ascii">
+                <input type="checkbox" name="prebill" defaultChecked={editing.prebill} />
+                <span>
+                  Para-fatura me çdo porosi
+                  <small>Kur kamarieri dërgon porosinë, del vetë para-fatura e tavolinës, që t'i shkojë klientit bashkë me porosinë. Pagesa (cash ose kartë) bëhet në fund, si zakonisht.</small>
+                </span>
+              </label>
+            )}
             {state.pointsOfSale.length > 1 && (
               <ChoiceField
                 label="Printon për kasën"
@@ -193,13 +209,23 @@ export function NetworkPrinters({ state, update, notify }) {
             </div>
           </form>
         ) : state.printers.length ? (
+          <>
+          {tills.length > 0 && (
+            <label className="printer-ascii printer-prebill">
+              <input type="checkbox" checked={prebill} onChange={(e) => togglePrebill(e.target.checked)} />
+              <span>
+                Fatura i shkon klientit bashkë me porosinë
+                <small>Kur kamarieri shtyp “Dërgo”, te arka del vetë fatura e tavolinës (pa pagesë). Klienti paguan në fund, cash ose kartë.</small>
+              </span>
+            </label>
+          )}
           <div className="printer-list">
             {state.printers.map((p) => (
               <article key={p.id} className="printer-card">
                 <div>
                   <strong>{p.name}</strong>
                   <small>
-                    {p.host.startsWith("usb:") ? `USB · ${p.host.slice(4).replaceAll("_", " ")}` : `${p.host}:${p.port}`} ·{" "}
+                    {p.host.startsWith("usb:") ? "Me kabllo USB" : "Në rrjetin e lokalit"} · letër{" "}
                     {PAPER.find((paper) => paper.width === p.width)?.label || `${p.width} shenja`}
                   </small>
                   <div className="printer-targets">
@@ -207,6 +233,7 @@ export function NetworkPrinters({ state, update, notify }) {
                       <DepartmentTag key={d} name={d} />
                     ))}
                     {p.receipts && <Badge tone="green">Faturat</Badge>}
+                    {p.prebill && <Badge>Para-fatura me porosinë</Badge>}
                     {p.posId && state.pointsOfSale.length > 1 && (
                       <Badge>{state.pointsOfSale.find((k) => k.id === p.posId)?.name}</Badge>
                     )}
@@ -236,6 +263,7 @@ export function NetworkPrinters({ state, update, notify }) {
               </article>
             ))}
           </div>
+          </>
         ) : (
           !found.length && (
             <p className="helper">

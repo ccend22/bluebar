@@ -160,6 +160,18 @@ test("print agent: each department's ticket reaches its own network printer; the
     assert.deepEqual(await (await call("POST", "/api/print/reprint", { cookie: ana, body: { kind: "bill", id: "2" } })).json(), { queued: true });
     assert.equal(await runOnce(agent), 1);
     assert.ok(has(cashier.jobs[2], "PARA-FATUR") && has(cashier.jobs[2], "1 x Ujë") && has(cashier.jobs[2], "200 Lek"));
+
+    // "Para-fatura me çdo porosi": every round sent also prints the table's pre-bill at
+    // the cashier, once per table however many departments it reached.
+    await cmd(boss, "printer.save", { id: 3, name: "Arka", host: "127.0.0.1", port: cashier.port, departments: [], receipts: true, prebill: true });
+    for (const productId of [1, 2]) await cmd(ana, "order.add", { tableId: 2, productId, waiterId: 1 });
+    await cmd(ana, "order.send", { tableId: 2 });
+    assert.equal(await runOnce(agent), 3, "bar ticket, kitchen ticket, pre-bill");
+    assert.equal(cashier.jobs.length, 4);
+    assert.ok(has(cashier.jobs[3], "PARA-FATUR") && has(cashier.jobs[3], "2 x Ujë") && has(cashier.jobs[3], "1 x Picë"));
+    // Only a receipt printer can carry it.
+    await cmd(boss, "printer.save", { id: 1, name: "Bari", host: "127.0.0.1", port: bar.port, departments: ["Bar"], prebill: true });
+    assert.equal((await readSnapshot(pool)).state.printers.find((p) => p.id === 1).prebill, false);
   } finally {
     await app.close();
     await Promise.all([bar, kitchen, cashier].map((p) => p.close()));

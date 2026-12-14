@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { addItem, bill, checkout, closeShift, waiterTakings, COURSES, DENOMINATIONS, drawer, findLine, lineDetails, newLineKey, pendingUnits, posOf, readDetails, reservationClash, reservationTime, routeStation, shiftFor, tableName, tableShift, unitPrice, withOpenShift } from "../src/domain.js";
+import { addItem, bill, managerWaiter, MANAGER_WAITER, checkout, closeShift, waiterTakings, COURSES, DENOMINATIONS, drawer, findLine, lineDetails, newLineKey, pendingUnits, posOf, readDetails, reservationClash, reservationTime, routeStation, shiftFor, tableName, tableShift, unitPrice, withOpenShift } from "../src/domain.js";
 import { openSpot, rectOf, sizeFor } from "../src/floorGeometry.js";
 // Why stock changes by hand. Losses are counted as such in the reports.
 export const LOSSES = ["Humbje", "Thyerje", "Skadim"];
@@ -273,6 +273,13 @@ export function applyCommand(state, type, payload, actor = null) {
       fail("Zgjidhni një kamarier aktiv.");
     return p.waiterId;
   };
+  // A manager's order with no waiter chosen is the manager's own ("Menaxheri", domain.js).
+  const orderWaiter = () => {
+    if (p.waiterId != null || actor?.role !== "manager") return activeWaiter();
+    const own = managerWaiter(state);
+    state = own.state;
+    return own.id;
+  };
   const guestOrder = () => {
     integer(p.id);
     return (state.guestOrders || []).find((g) => g.id === p.id) ?? fail("Kjo porosi nuk pret më: është vendosur tashmë.");
@@ -286,8 +293,8 @@ export function applyCommand(state, type, payload, actor = null) {
     case "order.add": {
       mine(table());
       integer(p.productId);
-      activeWaiter();
-      const { tableId, productId, waiterId, ...details } = p;
+      const waiterId = orderWaiter();
+      const { tableId, productId, waiterId: _, ...details } = p;
       next = addItem(state, tableId, productId, waiterId, details);
       const added = next.tables.find((x) => x.id === tableId).lines.find(
         (l) => l.id === productId && JSON.stringify(lineDetails(l)) === JSON.stringify(readDetails(state.products.find((x) => x.id === productId), details)),
@@ -305,7 +312,7 @@ export function applyCommand(state, type, payload, actor = null) {
       if (actor?.role === "waiter") {
         if (t.waiter && t.waiter !== actor.waiterId) fail("Kjo tavolinë është e një kolegu: ai e pranon porosinë.");
         waiter = actor.waiterId;
-      } else waiter = t.waiter ?? activeWaiter();
+      } else waiter = t.waiter ?? orderWaiter();
       next = state;
       try {
         for (const item of g.items)
@@ -685,7 +692,8 @@ export function applyCommand(state, type, payload, actor = null) {
         if (!state.pointsOfSale.some((k) => k.id === p.posId)) fail("Kasa nuk ekziston.");
         posId = p.posId;
       }
-      const printer = { id: existing?.id || nextId(state.printers), name: printerName, host, port, width, departments, receipts, ascii, cutter, posId };
+      const prebill = receipts && p.prebill === true;
+      const printer = { id: existing?.id || nextId(state.printers), name: printerName, host, port, width, departments, receipts, ascii, cutter, prebill, posId };
       // Per till, a department (and the invoices) prints on exactly one printer:
       // assigning it here takes it away from wherever it was before.
       const others = state.printers
@@ -1297,29 +1305,32 @@ export function applyCommand(state, type, payload, actor = null) {
     }
     case "product.save": {
       const productName = name(p.name),
-        price = integer(p.price, 1, 1000000),
-        category = name(p.category, 40);
-      if (!state.categories.includes(category)) fail("Kategoria e menusë nuk ekziston.");
-      // Department (which station prepares it) is optional — a manager can leave
-      // existing products unrouted, or route them later once departments exist.
-      let department = null;
-      if (p.department !== undefined && p.department !== null && p.department !== "") {
-        department = name(p.department, 40);
-        if (!state.departments.includes(department)) fail("Reparti nuk ekziston.");
-      }
+        price = integer(p.price, 1, 1000000);
       let existing;
       if (p.id !== undefined) {
         integer(p.id);
         existing = state.products.find((x) => x.id === p.id);
         if (!existing) fail("Produkti nuk ekziston.");
       }
+      // A new business has no categories or departments yet: a name that doesn't exist is
+      // created with the product (same name in other case: the existing one). Left blank:
+      // the product's own (when editing), else the first there is, else "Menu" / "Bar".
+      const pick = (value, list, own, fallback) => {
+        const given = typeof value === "string" && value.trim() ? name(value, 40) : null;
+        const found = given && list.find((x) => x.toLocaleLowerCase() === given.toLocaleLowerCase());
+        return found ?? given ?? own ?? list[0] ?? fallback;
+      };
+      const category = pick(p.category, state.categories, existing?.category, "Menu");
+      const department = pick(p.department, state.departments, existing?.department, "Bar");
+      if (!state.categories.includes(category)) state = { ...state, categories: [...state.categories, category] };
+      if (!state.departments.includes(department)) state = { ...state, departments: [...state.departments, department] };
       unique(state.products, productName, existing?.id);
       const product = {
         id: existing?.id || nextId(state.products),
         name: productName,
         price,
         category,
-        department: department ?? existing?.department ?? null,
+        department,
         stock: existing ? existing.stock : 0,
         minStock: existing?.minStock ?? 10,
         available: existing?.available ?? true,
@@ -1542,6 +1553,8 @@ export function applyCommand(state, type, payload, actor = null) {
     }
     case "waiter.create": {
       const waiterName = name(p.name);
+      if (waiterName.toLocaleLowerCase("sq") === MANAGER_WAITER.toLocaleLowerCase("sq"))
+        fail(`"${MANAGER_WAITER}" është vetë menaxheri: zgjidhni një emër tjetër për kamarierin.`);
       unique(state.waiters.filter((w) => !w.deleted), waiterName);
       next = {
         ...state,

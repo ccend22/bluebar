@@ -72,7 +72,7 @@ const ACTIVITY = `
     (SELECT max(last_seen) FROM bluebar.sessions) AS last_seen,
     (SELECT max(created_at) FROM bluebar.invoices) AS last_invoice,
     (SELECT count(*) FROM bluebar.accounts WHERE active AND role = 'manager') AS managers,
-    (SELECT count(*) FROM bluebar.waiters WHERE active AND NOT deleted) AS waiters,
+    (SELECT count(*) FROM bluebar.waiters WHERE active AND NOT deleted AND name <> 'Menaxheri') AS waiters,
     (SELECT count(*) FROM bluebar.products) AS products`;
 const num = (v) => Number(v || 0);
 // A business's people: its managers, and every waiter still on the team (with or without a

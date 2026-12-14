@@ -130,3 +130,63 @@ export function roomBox(plan) {
   const r = plan.getBoundingClientRect();
   return { left: r.left + plan.clientLeft, top: r.top + plan.clientTop, width: plan.clientWidth, height: plan.clientHeight };
 }
+
+// "Ndrysho vendosjen": the tables set over the whole room in a tidy pattern, by their number,
+// each keeping its size and turn; every press (variant 0, 1, 2…) gives the next pattern:
+// rows, rows offset like a chessboard, along the walls, longer rows. Each table lands on the
+// free block nearest its spot in the pattern. Same tables and variant, same layout.
+// Returns { id: {posX, posY} }; a table with no block left keeps its place.
+export const LAYOUTS = 4;
+function targets(n, variant) {
+  const base = Math.min(GRID_COLS, Math.ceil(Math.sqrt((n * GRID_COLS) / GRID_ROWS)));
+  if (variant === 2 && n > 3) {
+    // Along the walls: evenly round a ring inside the room, the middle left free.
+    const [x0, x1, y0, y1] = [8, 92, 12, 88];
+    const w = (x1 - x0) * 1.6, h = y1 - y0, length = 2 * (w + h);
+    return Array.from({ length: n }, (_, i) => {
+      let d = ((i + 0.5) * length) / n;
+      if (d < w) return { posX: x0 + d / 1.6, posY: y0 };
+      if ((d -= w) < h) return { posX: x1, posY: y0 + d };
+      if ((d -= h) < w) return { posX: x1 - d / 1.6, posY: y1 };
+      return { posX: x0, posY: y1 - (d - w) };
+    });
+  }
+  // Chessboard: a row fewer along, so more rows to offset. Variant 3: longer rows, fewer of them.
+  const perRow = variant === 1 ? Math.max(1, base - 1) : variant === 3 ? Math.min(GRID_COLS, base + 1) : base;
+  const rowCount = Math.ceil(n / perRow);
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / perRow);
+    const inRow = row === rowCount - 1 ? n - row * perRow : perRow;
+    const col = i - row * perRow;
+    // Chessboard: every other row sits half a place further along (both kept inside the room).
+    if (variant === 1) {
+      const slot = 100 / (inRow + 0.5);
+      return { posX: (col + (row % 2 ? 1 : 0.5)) * slot, posY: ((row + 0.5) * 100) / rowCount };
+    }
+    return { posX: ((col + 0.5) * 100) / inRow, posY: ((row + 0.5) * 100) / rowCount };
+  });
+}
+export function spread(tables, variant = 0) {
+  const list = [...tables].sort((a, b) => (a.number ?? a.id) - (b.number ?? b.id));
+  const spots = targets(list.length, ((variant % LAYOUTS) + LAYOUTS) % LAYOUTS);
+  const taken = [];
+  const moves = {};
+  list.forEach((t, i) => {
+    const target = spots[i];
+    const { cols, rows } = footprint(t);
+    let best = null;
+    let bestDistance = Infinity;
+    for (let top = 0; top + rows <= GRID_ROWS; top++)
+      for (let left = 0; left + cols <= GRID_COLS; left++) {
+        const at = centerOf({ left, top, cols, rows });
+        if (!rectFits(rectOf(t, at), taken)) continue;
+        // The room is 1.6 times as wide as it is deep: distances in its real proportions.
+        const distance = Math.hypot((at.posX - target.posX) * 1.6, at.posY - target.posY);
+        if (distance < bestDistance) (bestDistance = distance), (best = at);
+      }
+    if (!best) return;
+    taken.push(rectOf(t, best));
+    moves[t.id] = best;
+  });
+  return moves;
+}

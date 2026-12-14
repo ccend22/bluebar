@@ -2,7 +2,7 @@ import "./uuid.js";
 import { Tour, tourSeenKey } from "./Tour.jsx";
 import React, { useState, useEffect, useRef } from "react";
 import { extrasText, parseExtras } from "./parseList.js";
-import { bill, since, COURSES, invoicePos, money, posOf, printerFor, tableReservations, ticketPos, ticketWaiting, total, plural, tableName } from "./domain.js";
+import { bill, isStaff, since, COURSES, invoicePos, money, posOf, printerFor, tableReservations, ticketPos, ticketWaiting, total, plural, tableName } from "./domain.js";
 import { useDatabase } from "./useDatabase.js";
 import { Login } from "./Login.jsx";
 import { ConfirmProvider, useConfirm } from "./ConfirmDialog.jsx";
@@ -118,7 +118,7 @@ const pages = [
 // Each topic with its icon and the line under it in the side list.
 const SETTINGS_TABS = [
   ["Printerët", "print", "Printerët dhe kompjuteri i tyre"],
-  ["Stafi dhe hyrja", "people", "Hyrja e stafit dhe rrjeti i lokalit"],
+  ["Stafi dhe hyrja", "people", "Hyrja e stafit dhe interneti i lokalit"],
   ["Kamarierët", "user", "Profilet, PIN-i dhe pattern-i"],
   ["Porositë", "list", "Menuja e kamarierit: me foto ose pa"],
   ["Transaksione", "cash", "Kategoritë e përbashkëta"],
@@ -614,7 +614,7 @@ function App({ user, onLogout, onUserChange }) {
     const waiting = state.tickets.filter(ticketWaiting);
     const oldest = waiting.map((k) => k.date).sort()[0];
     const bookings = (state.reservations || []).filter((r) => r.date === day);
-    const active = state.waiters.filter((w) => w.active);
+    const active = state.waiters.filter((w) => w.active && isStaff(w));
     const n = (x) => x.toLocaleString("en-US");
     return {
       Porositë: [
@@ -654,7 +654,7 @@ function App({ user, onLogout, onUserChange }) {
         [unrouted ? "spent" : "income", "info", "Pa repart", n(unrouted), unrouted ? "Nuk printohen askund" : "Çdo produkt ka repart"],
       ],
       Kamarierët: [
-        ["blue", "people", "Aktivë", n(active.length), `${n(state.waiters.length)} profile gjithsej`],
+        ["blue", "people", "Aktivë", n(active.length), `${n(state.waiters.filter((w) => !w.deleted && isStaff(w)).length)} profile gjithsej`],
         ["income", "tables", "Tavolina hapur", n(openTables.length), "Te kamarierët tani"],
         ["waiting", "cash", "Në pritje pagese", money(openSum), "Te tavolinat e hapura"],
         ["pending", "receipt", "Fatura sot", n(todays.length), money(paidSum(todays))],
@@ -816,9 +816,6 @@ function App({ user, onLogout, onUserChange }) {
       price = Number(form.get("price"));
     if (!name || !Number.isSafeInteger(price) || price <= 0)
       return notify("Vendosni një emër dhe një çmim të vlefshëm.", "error");
-    // Without a department the product's tickets can't reach any station.
-    if (state.departments.length && !form.get("department"))
-      return notify("Zgjidhni repartin e përgatitjes: ku përgatitet produkti (bar, kuzhinë…).", "error");
     if (
       state.products.some(
         (p) =>
@@ -918,6 +915,7 @@ function App({ user, onLogout, onUserChange }) {
                       onSend={sendOrder}
                       onPay={() => startPayment("Zgjidh")}
                       onPrintBill={printOrder}
+                      onAddProducts={() => nav("Produktet", () => setEditor({}))}
                       cancelling={cancelling}
                       setCancelling={setCancelling}
                       headingRef={orderHeading}
@@ -2014,7 +2012,7 @@ function App({ user, onLogout, onUserChange }) {
                         </button>
                       }
                     >
-                      {state.products.length ? "Provoni një emër tjetër ose ndryshoni filtrat." : "Krijoni repartet dhe kategoritë e menusë anash, pastaj shtoni produktet dhe çmimet."}
+                      {state.products.length ? "Provoni një emër tjetër ose ndryshoni filtrat." : "Shtoni produktin e parë me emrin dhe çmimin: reparti dhe kategoria krijohen vetë."}
                     </Empty>
                   )}
                 </section>
@@ -2052,23 +2050,21 @@ function App({ user, onLogout, onUserChange }) {
                           required
                           autoFocus
                         />
-                        <ChoiceField
-                          label="Reparti i përgatitjes"
-                          info={<InfoTip label="Reparti i përgatitjes">Kush e përgatit produktin. Kur dërgohet porosia, fleta del te ekrani dhe printeri i këtij reparti.</InfoTip>}
-                          name="department"
-                          defaultValue={editor.department || ""}
-                          options={[
-                            { value: "", label: state.departments.length ? "— Zgjidhni repartin —" : "— Asnjë —" },
-                            ...state.departments.map((item) => ({ value: item, label: item })),
-                          ]}
-                        />
-                        <ChoiceField
-                          label="Kategoria e menusë"
-                          info={<InfoTip label="Kategoria e menusë">Grupi ku shfaqet produkti te kamarierët dhe në menunë online. Nuk ndikon se ku përgatitet.</InfoTip>}
-                          name="category"
-                          defaultValue={editor.category || state.categories[0]}
-                          options={state.categories.map((item) => ({ value: item, label: item }))}
-                        />
+                        {/* Pick one or type a new one: a new name is created with the product. */}
+                        <label className="field">
+                          <span>Reparti i përgatitjes <InfoTip label="Reparti i përgatitjes">Kush e përgatit produktin. Kur dërgohet porosia, fleta del te ekrani dhe printeri i këtij reparti. Shkruani një emër të ri (p.sh. Kuzhina) dhe krijohet vetë.</InfoTip></span>
+                          <input name="department" list="product-departments" maxLength={40} defaultValue={editor.department || state.departments[0] || "Bar"} />
+                          <datalist id="product-departments">
+                            {[...new Set([...state.departments, "Bar", "Kuzhina"])].map((item) => <option key={item} value={item} />)}
+                          </datalist>
+                        </label>
+                        <label className="field">
+                          <span>Kategoria e menusë <InfoTip label="Kategoria e menusë">Grupi ku shfaqet produkti te kamarierët dhe në menunë online. Nuk ndikon se ku përgatitet. Shkruani një emër të ri dhe krijohet vetë.</InfoTip></span>
+                          <input name="category" list="product-categories" maxLength={40} defaultValue={editor.category || state.categories[0] || "Menu"} />
+                          <datalist id="product-categories">
+                            {[...new Set([...state.categories, "Kafe", "Pije", "Ushqim"])].map((item) => <option key={item} value={item} />)}
+                          </datalist>
+                        </label>
                         <Field
                           label="Çmimi (Lek)"
                           name="price"

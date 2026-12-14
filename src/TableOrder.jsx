@@ -41,6 +41,7 @@ export function TableOrder({
   onSend,
   onPay,
   onPrintBill,
+  onAddProducts,
   cancelling,
   setCancelling,
   headingRef,
@@ -85,9 +86,10 @@ export function TableOrder({
   // A waiter looking at a colleague's table can see it, but must claim it first.
   const foreign = isWaiter && hasOrder && table.waiter !== user.waiterId;
   // The till's shift opens by itself with the first order, so only these can block adding.
-  const canAdd = Boolean(ownerId) && !foreign;
+  // A manager with no waiter chosen orders as "Menaxheri" (the server makes it if needed).
+  const canAdd = (Boolean(ownerId) || !isWaiter) && !foreign;
   // Why nothing can be added, said plainly (greyed products alone don't explain it).
-  const blocked = !ownerId
+  const blocked = !canAdd && !ownerId
       ? "Zgjidhni kamarierin lart, pranë emrit të tavolinës, për të shtuar produkte."
       : foreign
         ? `Kjo tavolinë është e ${owner?.name || "një kolegu"}. Merreni përsipër për të shtuar produkte.`
@@ -247,7 +249,17 @@ export function TableOrder({
               })}
             </div>
             {!products.length && (
-              <p className="inline-empty">Nuk u gjet asnjë produkt. Provoni një emër tjetër.</p>
+              <div className="inline-empty">
+                <p>
+                  {query.trim() ? "Nuk u gjet asnjë produkt me këtë emër." : "Menuja është ende bosh."}
+                  {role !== "Menaxher" && " Kërkojini menaxherit ta shtojë."}
+                </p>
+                {role === "Menaxher" && (
+                  <button className="primary" onClick={onAddProducts}>
+                    <Icon name="plus" size={16} /> Shto produkte
+                  </button>
+                )}
+              </div>
             )}
           </div>
   );
@@ -459,8 +471,8 @@ export function TableOrder({
           </h2>
           <p>
             <span>{table.area}</span>
-            {isWaiter ? (
-              owner && <span>{owner.name}</span>
+            {isWaiter || !state.waiters.some((w) => w.active) ? (
+              <span>{owner?.name || "Menaxheri"}</span>
             ) : (
               <span>
                 <button
@@ -555,9 +567,6 @@ export function TableOrder({
       </div>
 
       <div className="order-body">
-        {!state.waiters.some((w) => w.active) && (
-          <p className="notice warning">Shtoni një kamarier aktiv te Kamarierët përpara porosisë.</p>
-        )}
         {foreign && (
           <div className="claim-banner">
             <span>

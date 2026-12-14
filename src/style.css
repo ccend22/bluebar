@@ -8176,3 +8176,12 @@ button.fin-card small svg { vertical-align: -2px; opacity: 0.6; }
   .tour-spot, .tour-box, .tour-dots i, .tour-progress span { transition: none; animation: none; }
   .tour-dot::after { animation: none; }
 }
+.printer-prebill {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #e3e3e3);
+  border-radius: 10px;
+  font-size: 15px;
+}
+.inline-empty p { margin: 0 0 12px; font-size: 14px; }
+.inline-empty button { display: inline-flex; align-items: center; gap: 6px; }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyCommand } from "./commands.js";
 import { initialState } from "../src/domain.js";
-import { GRID_COLS, GRID_ROWS, arrange, cellsOf, collisions, footprint, sizeFor, spanOf } from "../src/floorGeometry.js";
+import { GRID_COLS, GRID_ROWS, arrange, cellsOf, collisions, footprint, sizeFor, spanOf, spread } from "../src/floorGeometry.js";
 
 const table = (id, posX, posY, shape = "Drejtkëndësh", cols = 1, rows = 1, rotation = 0) => ({
   id, posX, posY, rotation, shape, ...sizeFor(shape, cols, rows),
@@ -60,4 +60,29 @@ test("a table can be renamed, back to its number, and two tables never share a n
   assert.throws(() => applyCommand(state, "table.save", { id: b.id, area: b.area, label: "x".repeat(21) }), /20 shkronja/);
   state = applyCommand(state, "table.save", { id: a.id, area: a.area, label: "" }).state;
   assert.equal(state.tables.find((t) => t.id === a.id).label, "");
+});
+
+test("spread sets the tables over the whole room, evenly, never two in one place", () => {
+  const tables = Array.from({ length: 8 }, (_, i) => table(i + 1, 6.25, 10, i > 5 ? "Drejtkëndësh" : "Katror", i > 5 ? 2 : 1, 1));
+  const moves = spread(tables);
+  const placed = tables.map((t) => ({ ...t, ...moves[t.id] }));
+  assert.equal(Object.keys(moves).length, 8);
+  assert.deepEqual(collisions(placed), []);
+  // From edge to edge, top to bottom, not bunched in a corner.
+  const xs = placed.map((t) => t.posX), ys = placed.map((t) => t.posY);
+  assert.ok(Math.min(...xs) < 20 && Math.max(...xs) > 80, "left to right");
+  assert.ok(Math.min(...ys) <= 30 && Math.max(...ys) >= 70, "top to bottom");
+  assert.deepEqual(spread(tables), moves, "same tables, same layout");
+  // Every press another pattern, each without two tables in one place; then round again.
+  const layouts = [0, 1, 2, 3].map((v) => spread(tables, v));
+  assert.equal(new Set(layouts.map((m) => JSON.stringify(m))).size, 4, "four different layouts");
+  for (const m of layouts) assert.deepEqual(collisions(tables.map((t) => ({ ...t, ...m[t.id] }))), []);
+  assert.deepEqual(spread(tables, 4), layouts[0]);
+  // A full room still finds every table a place.
+  const many = Array.from({ length: 30 }, (_, i) => table(i + 1, 50, 50));
+  for (const v of [0, 1, 2, 3]) {
+    const packed = spread(many, v);
+    assert.equal(Object.keys(packed).length, 30);
+    assert.deepEqual(collisions(many.map((t) => ({ ...t, ...packed[t.id] }))), []);
+  }
 });

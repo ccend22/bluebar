@@ -353,6 +353,18 @@ export function readDetails(product, d = {}, base = {}) {
     hold: d.hold === undefined ? Boolean(base.hold) : d.hold === true,
   };
 }
+// The manager serves too. An order with no waiter chosen (a business without staff yet) is
+// the manager's own, under "Menaxheri": a staff entry made the first time it's needed, so
+// reports and invoices name who served like for anyone else.
+export const MANAGER_WAITER = "Menaxheri";
+// Real staff, without the manager's own entry: lists, counts, PIN warnings and the setup guide use this.
+export const isStaff = (w) => w.name !== MANAGER_WAITER;
+export function managerWaiter(state) {
+  const own = state.waiters.find((w) => !w.deleted && w.name === MANAGER_WAITER);
+  if (own?.active) return { state, id: own.id };
+  const waiter = own ? { ...own, active: true } : { id: Math.max(0, ...state.waiters.map((w) => w.id)) + 1, name: MANAGER_WAITER, active: true, area: null };
+  return { state: { ...state, waiters: own ? state.waiters.map((w) => (w.id === own.id ? waiter : w)) : [...state.waiters, waiter] }, id: waiter.id };
+}
 export function addItem(state, tableId, productId, waiter, details = {}) {
   const table = state.tables.find((t) => t.id === tableId);
   if (!table?.active) throw Error("Tavolina nuk ekziston ose është joaktive.");

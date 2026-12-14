@@ -17,29 +17,44 @@ export function BusinessNetwork({ venue }) {
     }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, []);
-  async function save(event) {
-    event.preventDefault();
+  const list = (text) => text.split(/[\n,]/).map(x => x.trim()).filter(Boolean);
+  async function store(ips, done) {
     setBusy(true); setMessage(""); setError("");
     try {
-      const value = await saveNetwork(entries.split(/[\n,]/).map(x => x.trim()).filter(Boolean));
+      const value = await saveNetwork(ips);
       setData(value); setEntries(value.allowedIps.join("\n"));
-      setMessage("Rrjeti i lokalit u ruajt.");
+      setMessage(done);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
+  const here = data?.allowedIps.includes(data.currentIp);
   return <section className="panel">
-    <SectionHeading icon="location" title="Rrjeti i lokalit" description="Vetëm këto IP lejojnë hyrjen dhe punën e kamarierëve." />
+    <SectionHeading icon="location" title="Interneti i lokalit" description="Kamarierët hyjnë në BlueBar vetëm kur janë lidhur me internetin e lokalit." />
     <p className="helper">Kodi për stafin: <strong>{venue?.slug || "bluebar"}</strong></p>
     {error && <p className="notice error" role="alert">{error}</p>}
     {message && <p className="notice" role="status">{message}</p>}
-    {!data ? <p className="helper">{error ? "Rifreskoni faqen për ta provuar sërish." : "Po ngarkohet…"}</p> :
-      <form className="stack-form" onSubmit={save}>
-        <Field label="IP-të e lejuara (një për rresht)">
-          <textarea rows={3} value={entries} onChange={e => setEntries(e.target.value)} disabled={busy} placeholder="p.sh. 203.0.113.10" />
-        </Field>
-        <p className="helper">Pa IP të vendosura, kamarierët nuk mund të hyjnë. Shtoni IP-në aktuale vetëm nëse jeni në rrjetin e lokalit.</p>
-        <button type="button" disabled={busy} onClick={() => setEntries([...new Set([...entries.split(/[\n,]/).map(x => x.trim()).filter(Boolean), data.currentIp])].join("\n"))}>Shto IP-në time: {data.currentIp}</button>
-        <button className="primary" disabled={busy}>{busy ? "Po ruhet…" : "Ruaj rrjetin"}</button>
-      </form>}
+    {!data ? <p className="helper">{error ? "Rifreskoni faqen për ta provuar sërish." : "Po ngarkohet…"}</p> : <>
+      <p className="helper">
+        {here ? "✓ Interneti ku jeni tani është i lokalit: kamarierët e lidhur këtu mund të punojnë."
+          : data.allowedIps.length ? "Interneti ku jeni tani nuk është i lokalit."
+          : "Ende pa u zgjedhur: kamarierët nuk mund të hyjnë."}
+      </p>
+      {!here && <>
+        <p className="helper">Jeni në lokal, i lidhur me Wi-Fi-n e tij? Shtypni butonin dhe mjafton.</p>
+        <button className="primary" disabled={busy} onClick={() => store([...new Set([...data.allowedIps, data.currentIp])], "Interneti i lokalit u ruajt.")}>
+          {busy ? "Po ruhet…" : "Ky është interneti i lokalit"}
+        </button>
+      </>}
+      <details className="panel-fold">
+        <summary>Për teknikun</summary>
+        <form className="stack-form" onSubmit={(e) => { e.preventDefault(); store(list(entries), "Rrjeti i lokalit u ruajt."); }}>
+          <Field label="IP-të e lejuara (një për rresht)">
+            <textarea rows={3} value={entries} onChange={e => setEntries(e.target.value)} disabled={busy} placeholder="p.sh. 203.0.113.10" />
+          </Field>
+          <p className="helper">IP-ja juaj tani: {data.currentIp}</p>
+          <button disabled={busy}>{busy ? "Po ruhet…" : "Ruaj"}</button>
+        </form>
+      </details>
+    </>}
   </section>;
 }
