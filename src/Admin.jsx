@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrandMark, Icon } from "./components.jsx";
 import { ConfirmProvider, useConfirm } from "./ConfirmDialog.jsx";
-import { money } from "./domain.js";
+import { matchText, money } from "./domain.js";
 import "./admin.css";
 
 // BlueSquare's superadmin for BlueBar (/admin), laid out like LuxHotel's Admin Panel: a tab per
@@ -195,7 +195,7 @@ function Panel({ me, onOut }) {
 
 function Search({ venues, onOpen }) {
   const [q, setQ] = useState("");
-  const hits = q.trim() ? venues.filter((v) => `${v.name} ${v.slug}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
+  const hits = q.trim() ? venues.filter((v) => matchText(`${v.name} ${v.slug}`, q)).slice(0, 6) : [];
   return (
     <div className="sa-search">
       <Icon name="search" size={16} />
@@ -282,7 +282,7 @@ function Venues({ venues, go, onChanged }) {
   const [adding, setAdding] = useState(false);
   if (!venues) return <Loading />;
   const shown = venues.filter((v) => (filter === "all" || (filter === "off" ? v.suspended : filter === "late" ? ["vonuar", "pa_paguar"].includes(v.subscription.status) : !v.suspended))
-    && `${v.name} ${v.slug}`.toLowerCase().includes(q.trim().toLowerCase()));
+    && matchText(`${v.name} ${v.slug}`, q));
   return (
     <>
       <div className="sa-toolbar">
@@ -598,7 +598,7 @@ function Users({ go }) {
   if (!data) return <Loading />;
   const users = data.users;
   const week = (u) => u.lastSeen && Date.now() - new Date(u.lastSeen) < 7 * 864e5;
-  const shown = users.filter((u) => (role === "all" || u.role === role) && `${u.name} ${u.venueName}`.toLowerCase().includes(q.trim().toLowerCase()))
+  const shown = users.filter((u) => (role === "all" || u.role === role) && matchText(`${u.name} ${u.venueName}`, q))
     .sort((a, b) => new Date(b.lastSeen || 0) - new Date(a.lastSeen || 0));
   return (
     <>

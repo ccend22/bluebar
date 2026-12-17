@@ -2,7 +2,7 @@ import "./uuid.js";
 import { Tour, tourSeenKey } from "./Tour.jsx";
 import React, { useState, useEffect, useRef } from "react";
 import { extrasText, parseExtras } from "./parseList.js";
-import { bill, isStaff, since, COURSES, invoicePos, money, posOf, printerFor, tableReservations, ticketPos, ticketWaiting, total, plural, tableName } from "./domain.js";
+import { bill, isStaff, matchText, since, COURSES, invoicePos, money, posOf, printerFor, tableReservations, ticketPos, ticketWaiting, total, plural, tableName } from "./domain.js";
 import { useDatabase } from "./useDatabase.js";
 import { Login } from "./Login.jsx";
 import { ConfirmProvider, useConfirm } from "./ConfirmDialog.jsx";
@@ -131,8 +131,7 @@ const SETTINGS_TABS = [
 ];
 // Which settings topic fixes each group of the configuration check (Produktet has its own page).
 const ISSUE_TAB = { Stafi: "Stafi dhe hyrja", Kasat: "Kasat", Rregullat: "Kasat" };
-const matches = (text, query) =>
-  text.toLocaleLowerCase("sq").includes(query.trim().toLocaleLowerCase("sq"));
+const matches = matchText;
 const date = (value) => {
   const d = new Date(value);
   return [d.getDate(), d.getMonth() + 1, d.getFullYear()]
@@ -356,6 +355,8 @@ function App({ user, onLogout, onUserChange }) {
       try { return SETTINGS_TABS.find(([t]) => t === sessionStorage.getItem("settings-tab"))?.[0] || "Printerët"; } catch { return "Printerët"; }
     }),
     [settingsIssues, setSettingsIssues] = useState([]),
+    // Phones: Cilësimet opens as a list of topics; one tap opens a topic, "‹" goes back.
+    [settingsList, setSettingsList] = useState(true),
     [manageTables, setManageTables] = useState(false),
     [cancelling, setCancelling] = useState(false),
     [deleteConfirmId, setDeleteConfirmId] = useState(null),
@@ -465,6 +466,7 @@ function App({ user, onLogout, onUserChange }) {
     setManageTables(false);
     setFloorSelected(null);
     setOrderMode("summary");
+    setSettingsList(true);
   };
   const draftTable = (id, patch) => id < 0
     ? setRoomAdded((added) => (added[id] ? { ...added, [id]: { ...added[id], ...patch } } : added))
@@ -984,7 +986,22 @@ function App({ user, onLogout, onUserChange }) {
           </nav>
           {moreOpen && (
             <div className="nav-sheet-layer" onClick={() => setMoreOpen(false)} onKeyDown={(e) => e.key === "Escape" && setMoreOpen(false)}>
-              <div className="nav-sheet" role="menu" aria-label="Më shumë faqe" onClick={(e) => e.stopPropagation()}>
+              <div
+                className="nav-sheet"
+                role="menu"
+                aria-label="Më shumë faqe"
+                onClick={(e) => e.stopPropagation()}
+                // A swipe down on the sheet closes it, as on any phone.
+                onTouchStart={(e) => (e.currentTarget.dataset.y = e.touches[0].clientY)}
+                onTouchEnd={(e) => e.changedTouches[0].clientY - Number(e.currentTarget.dataset.y) > 60 && setMoreOpen(false)}
+              >
+                <div className="nav-sheet-head">
+                  <span className="nav-sheet-grip" aria-hidden="true" />
+                  <strong>Më shumë</strong>
+                  <button type="button" className="icon-button nav-sheet-close" aria-label="Mbyll" onClick={() => setMoreOpen(false)}>
+                    <Icon name="close" size={22} />
+                  </button>
+                </div>
                 {pages
                   .filter((p) => !MOBILE_TABS.includes(p.name))
                   .map((p) => (
@@ -1000,12 +1017,19 @@ function App({ user, onLogout, onUserChange }) {
                       {p.name === "Inventari" && lowStock > 0 && <span className="nav-count">{lowStock}</span>}
                     </button>
                   ))}
+                <button role="menuitem" onClick={() => { setMoreOpen(false); setTour(true); }}>
+                  <Icon name="info" />
+                  <span>Udhëzuesi</span>
+                </button>
                 <div className="nav-sheet-user">
                   <span className="avatar">{user.name[0]}</span>
                   <div>
                     <strong>{user.name}</strong>
                     <small>{user.venue?.name || "BlueBar"}</small>
                   </div>
+                  <button type="button" className="nav-sheet-logout" onClick={onLogout} disabled={database.saving}>
+                    <Icon name="power" size={16} /> Dil
+                  </button>
                 </div>
               </div>
             </div>
@@ -1051,10 +1075,18 @@ function App({ user, onLogout, onUserChange }) {
               {role === "Menaxher" && (
                 <button type="button" className="tour-start" onClick={() => setTour(true)}>Udhëzuesi</button>
               )}
-              <span className="role">
+              <span className={`role ${role === "Menaxher" ? "in-sheet" : ""}`}>
                 <span>{user.name}</span>
-                <button onClick={onLogout} disabled={database.saving}>Dil</button>
+                <button onClick={onLogout} disabled={database.saving}>
+                  <Icon name="power" size={16} /> Dil
+                </button>
               </span>
+              {/* Phones: the manager's account (guide, sign-out) lives in the "Më shumë" sheet. */}
+              {role === "Menaxher" && (
+                <button type="button" className="me-button" aria-label={`${user.name}: llogaria`} onClick={() => setMoreOpen(true)}>
+                  {user.name[0]}
+                </button>
+              )}
             </div>
           </header>
           {/* Operational screens stay clean: this bar appears only when something needs
@@ -1070,7 +1102,7 @@ function App({ user, onLogout, onUserChange }) {
               <Badge>{database.error ? "PA LIDHJE" : "TEST"}</Badge>
             </div>
           )}
-          <main id="main" className={page === "Cilësimet" ? "settings-fit" : undefined}>
+          <main id="main" className={page === "Cilësimet" ? `settings-fit ${settingsList ? "settings-list" : "settings-topic"}` : undefined}>
             <fieldset className="workspace-controls" disabled={database.busy} aria-busy={database.busy} aria-label="Hapësira e punës">
             {/* Raportet carries its own header, with its tabs beside the title. */}
             <div className={`title-row ${["Raportet", "Transaksione"].includes(page) ? "sr-only" : ""}`}>
@@ -1899,7 +1931,7 @@ function App({ user, onLogout, onUserChange }) {
                     title="Menuja e lokalit"
                     description={`${state.products.length} produkte · ${state.departments.length} reparte · ${state.categories.length} kategori`}
                   >
-                    <button type="button" className="ms-shortcut" onClick={() => { setSettingsTab("Repartet dhe kategoritë"); try { sessionStorage.setItem("settings-tab", "Repartet dhe kategoritë"); } catch {} nav("Cilësimet"); }}>
+                    <button type="button" className="ms-shortcut" onClick={() => { setSettingsTab("Repartet dhe kategoritë"); try { sessionStorage.setItem("settings-tab", "Repartet dhe kategoritë"); } catch {} nav("Cilësimet", () => setSettingsList(false)); }}>
                       <Icon name="settings" size={16} /> Repartet dhe kategoritë
                     </button>
                   </SectionHeading>
@@ -2120,7 +2152,7 @@ function App({ user, onLogout, onUserChange }) {
             {page === "Rezervimet" && <Reservations state={state} update={update} role={role} />}
             {page === "Kamarierët" && (
               // The team and its day; adding waiters, PINs and rooms is in Cilësimet → Kamarierët.
-              <StaffOverview state={state} rooms={roomNames} onEdit={() => { setSettingsTab("Kamarierët"); try { sessionStorage.setItem("settings-tab", "Kamarierët"); } catch {} nav("Cilësimet"); }} />
+              <StaffOverview state={state} rooms={roomNames} onEdit={() => { setSettingsTab("Kamarierët"); try { sessionStorage.setItem("settings-tab", "Kamarierët"); } catch {} nav("Cilësimet", () => setSettingsList(false)); }} />
             )}
 
             {page === "Arka" && (
@@ -2144,6 +2176,7 @@ function App({ user, onLogout, onUserChange }) {
                       aria-pressed={settingsTab === t}
                       onClick={(e) => {
                         setSettingsTab(t);
+                        setSettingsList(false);
                         try { sessionStorage.setItem("settings-tab", t); } catch {}
                         e.currentTarget.scrollIntoView({ inline: "center", block: "nearest" });
                       }}
@@ -2161,6 +2194,9 @@ function App({ user, onLogout, onUserChange }) {
                 })}
               </div>
               <div className="settings-body">
+              <button type="button" className="settings-back" onClick={() => setSettingsList(true)}>
+                <Icon name="back" size={18} /> Cilësimet
+              </button>
               <ConfigCheck state={state} onIssues={setSettingsIssues} />
               <div className="settings-grid">
                 {settingsTab === "Printerët" && (

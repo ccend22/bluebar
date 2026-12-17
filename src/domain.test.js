@@ -104,3 +104,14 @@ test("Arka: a till's next shift opens with the float it started with last time",
   assert.equal(withOpenShift(base, table).openShifts[0].opening, 15000);
   assert.equal(withOpenShift({ ...base, shifts: [] }, table).openShifts[0].opening, 0, "a brand-new till starts from 0");
 });
+
+test("search ignores ë/ç, capitals and word order", async () => {
+  const { matchText } = await import("./domain.js");
+  assert.ok(matchText("Kafe e ftohtë", "ftohte"));
+  assert.ok(matchText("Ujë natyral", "UJE"));
+  assert.ok(matchText("Kapuçino", "kapucino"));
+  assert.ok(matchText("Çaj mali", "caj"));
+  assert.ok(matchText("Birrë Korça", "korca birre"));
+  assert.ok(matchText("Espresso", "  "));
+  assert.ok(!matchText("Espresso", "esp mak"));
+});

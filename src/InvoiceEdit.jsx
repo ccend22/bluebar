@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { bill, money } from "./domain.js";
+import { bill, matchText, money } from "./domain.js";
 import { Icon } from "./components.jsx";
 
 // One setting as a quiet row: label, current value, opens in place when tapped.
@@ -55,7 +55,7 @@ export function InvoiceEditForm({ invoice, state, update, onDone }) {
     setSearch(null);
   };
   const found = search?.trim()
-    ? state.products.filter((p) => p.active !== false && p.name.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 6)
+    ? state.products.filter((p) => p.active !== false && matchText(p.name, search)).slice(0, 6)
     : [];
 
   const payload = { invoiceId: invoice.id, reason: f.reason.trim() };

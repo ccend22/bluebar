@@ -602,3 +602,11 @@ export function closeShift(state, posId, counted, { note = null, countedDetail =
     ],
   };
 }
+
+// Search the way people type: "e" finds "ë", "c" finds "ç", capitals don't matter, and every
+// typed word just has to appear somewhere ("kafe ftohte" finds "Kafe e ftohtë").
+const fold = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const matchText = (text, query) => {
+  const hay = fold(text);
+  return fold(query).split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
+};

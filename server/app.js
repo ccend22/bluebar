@@ -715,22 +715,26 @@ export function buildApp({
   app.post("/api/voice-order", {
     preValidation: session(),
     bodyLimit: 2_000_000,
-    schema: { body: { type: "object", additionalProperties: false, required: ["audio", "mime"], properties: {
+    // audio: a spoken order; image: the same order written by hand on the screen (a JPEG).
+    schema: { body: { type: "object", additionalProperties: false, required: ["mime"], oneOf: [{ required: ["audio"] }, { required: ["image"] }], properties: {
       audio: { type: "string", minLength: 100, maxLength: 1_900_000 },
-      mime: { type: "string", maxLength: 80, pattern: "^audio/[a-z0-9.+-]+(;.*)?$" },
+      image: { type: "string", minLength: 100, maxLength: 1_900_000 },
+      mime: { type: "string", maxLength: 80, pattern: "^(audio/[a-z0-9.+-]+(;.*)?|image/(jpeg|png|webp))$" },
     } } },
   }, async (request) => {
-    if (!voice) throw new AppError("Porosia me zë nuk është konfiguruar në server (GEMINI_API_KEY).", 503);
+    const hand = Boolean(request.body.image);
+    if (hand !== request.body.mime.startsWith("image/")) throw new AppError("Lloji i skedarit nuk përputhet.", 400);
+    if (!voice) throw new AppError(`Porosia me ${hand ? "shkrim dore" : "zë"} nuk është konfiguruar në server (GEMINI_API_KEY).`, 503);
     if (!voiceBudget(`${request.venue.slug}:${request.user.id}`)) throw new AppError("Shumë porosi me zë për pak kohë. Prisni një minutë.", 429);
     const products = (await request.db.query(
       "SELECT id, name FROM bluebar.products WHERE available AND (NOT track_stock OR stock > 0) ORDER BY name",
     )).rows;
     let out;
     try {
-      out = await voice({ audio: request.body.audio, mime: request.body.mime.split(";")[0], products });
+      out = await voice({ audio: request.body.audio, image: request.body.image, mime: request.body.mime.split(";")[0], products });
     } catch (e) {
       console.error("voice-order:", e.message);
-      throw new AppError(`Shërbimi i zërit nuk u përgjigj${e.status ? ` (Gemini ${e.status})` : ""}. Provoni sërish.`, 502);
+      throw new AppError(`Shërbimi ${hand ? "që lexon shkrimin" : "i zërit"} nuk u përgjigj${e.status ? ` (Gemini ${e.status})` : ""}. Provoni sërish.`, 502);
     }
     const known = new Set(products.map((p) => p.id));
     const items = new Map();

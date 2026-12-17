@@ -15,17 +15,35 @@ const SCHEMA = {
   required: ["heard", "items"],
 };
 
+// What the order says → menu ids: the same rules for a spoken order and a handwritten one.
+const RULES = (said) => `2. "items": the products ordered, using ONLY the ids from the menu below, each with its quantity.
+   - Quantities may be digits or words: një 1, dy 2, tre 3, katër 4, pesë 5, gjashtë 6, shtatë 7, tetë 8, nëntë 9, dhjetë 10. No number means 1.
+   - Apply the waiter's corrections: "jo", "hiq", "fshi", "në vend të". "doja makiato jo ujë" means macchiato instead of the water,
+     with the water's quantity unless another was ${said}; "1 birrë korça… jo, peroni" means Peroni instead of Korça; "hiq ujin" removes the water.
+   - The same product ${said} twice adds up.
+   - Leave out anything that is not on the menu. Never guess an id that was not ${said}.`;
+
 const instructions = (menu) => `A waiter in a bar or restaurant in Albania is speaking an order, mostly in Albanian;
 product names may be said in Italian or English, and pronounced loosely ("makiato" is Macchiato).
 
 1. "heard": write down exactly what the waiter said, in the language they said it.
-2. "items": the products ordered, using ONLY the ids from the menu below, each with its quantity.
-   - Quantities may be digits or words: një 1, dy 2, tre 3, katër 4, pesë 5, gjashtë 6, shtatë 7, tetë 8, nëntë 9, dhjetë 10. No number means 1.
-   - Apply the waiter's corrections: "jo", "hiq", "fshi", "në vend të". "doja makiato jo ujë" means macchiato instead of the water,
-     with the water's quantity unless another was said; "1 birrë korça… jo, peroni" means Peroni instead of Korça; "hiq ujin" removes the water.
-   - The same product said twice adds up.
-   - Leave out anything that is not on the menu. Never guess an id that was not said.
+${RULES("said")}
 3. If the recording is silent, noise, or you cannot clearly make out an order, return "heard": "" and "items": [].
+   Never invent an order: a wrong item reaches the kitchen.
+
+Menu (id: name):
+${menu}`;
+
+// The same order written by hand with a finger on the phone, as on the waiter's notepad.
+const handInstructions = (menu) => `A waiter in a bar or restaurant in Albania wrote an order by hand, with a finger on a phone screen,
+the way they would on a paper notepad. The writing is quick and messy: short forms ("esp", "mak", "kapuç", "2x", "x2"),
+loose spelling ("makiato" is Macchiato), Albanian, Italian or English, one item per line or several on a line.
+A word that is crossed out or scribbled over is cancelled.
+
+1. "heard": write down what is written, exactly as written, lines joined with ", ".
+${RULES("written")}
+   - A short form names the menu product it clearly starts or abbreviates; if it could be two different products, leave it out.
+3. If the drawing is empty, unreadable, or not an order, return "heard": "" and "items": [].
    Never invent an order: a wrong item reaches the kitchen.
 
 Menu (id: name):
@@ -102,11 +120,15 @@ async function gemini(key, model, fetchImpl, parts, schema, timeout) {
   throw Object.assign(last || new Error("Gemini: no time left"), { busy: true });
 }
 
-export function geminiVoice(key, { model = process.env.GEMINI_MODEL || "gemini-3.5-flash", fetchImpl = fetch } = {}) {
+// handModel reads handwriting: the lite model read a messy written order right in ~3 s while the
+// voice model sometimes took over 20 s on a picture; the others stay its fallbacks.
+export function geminiVoice(key, { model = process.env.GEMINI_MODEL || "gemini-3.5-flash", handModel = process.env.GEMINI_HAND_MODEL || "gemini-3.1-flash-lite", fetchImpl = fetch } = {}) {
   if (!key) return null;
-  return ({ audio, mime, products }) => {
+  // audio: a recording; image: the order written by hand (mime says which).
+  return ({ audio, image, mime, products }) => {
     const menu = products.map((p) => `${p.id}: ${p.name}`).join("\n");
-    return gemini(key, model, fetchImpl, [{ text: instructions(menu) }, { inline_data: { mime_type: mime, data: audio } }], SCHEMA, 20000);
+    const say = image ? handInstructions : instructions;
+    return gemini(key, image ? handModel : model, fetchImpl, [{ text: say(menu) }, { inline_data: { mime_type: mime, data: image || audio } }], SCHEMA, image ? 30000 : 20000);
   };
 }
 

@@ -110,6 +110,8 @@ export const fetchReport = (params) =>
   request(`/reports?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v != null))}`);
 // The waiter's spoken order (a WAV, base64): what was heard and which products.
 export const voiceOrder = (audio, mime) => request("/voice-order", { method: "POST", body: JSON.stringify({ audio, mime }) });
+// The order written by hand on the screen (a JPEG): the same reading, from a picture.
+export const handOrder = (image) => request("/voice-order", { method: "POST", body: JSON.stringify({ image, mime: "image/jpeg" }), timeout: 35000 });
 // Gemini reads a whole menu in up to ~45 s, longer than the usual wait.
 export const readMenuPhoto = (input) => request("/products/from-photo", { method: "POST", body: JSON.stringify(input), timeout: 125000 });
 // The 3D floor: a drawing made from the venue's photo (Gemini takes up to a minute and a half),

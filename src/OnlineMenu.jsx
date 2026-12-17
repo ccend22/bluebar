@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { money, plural, tableName } from "./domain.js";
+import { matchText, money, plural, tableName } from "./domain.js";
 import { createPortal } from "react-dom";
 import { venueSlug, saveMenuSettings, fetchMenuTables, fetchProductPhoto, saveProductPhoto, deleteProductPhoto, fetchMenuBrand, saveMenuBrand, saveMenuLogo, deleteMenuLogo, translateMenu, fetchMenuI18n, saveMenuI18n } from "./api.js";
 import { ACCENTS } from "./menu/accents.js";
@@ -170,8 +170,8 @@ function TranslationFixes() {
       </li>
     );
   };
-  const q = find.trim().toLocaleLowerCase();
-  const has = (x) => !q || [x.name, x.description, ...Object.values(x.i18n?.[lang] || {})].some((v) => typeof v === "string" && v.toLocaleLowerCase().includes(q));
+  const q = find.trim();
+  const has = (x) => !q || matchText([x.name, x.description, ...Object.values(x.i18n?.[lang] || {})].filter((v) => typeof v === "string").join(" "), q);
   const cats = data.categories.filter(has), prods = data.products.filter(has);
   return (
     <section className="panel translation-fixes">

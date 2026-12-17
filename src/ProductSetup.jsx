@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { plural } from "./domain.js";
+import { matchText, plural } from "./domain.js";
 import { Icon } from "./components.jsx";
 import { blank, extrasText, parseExtras, productRowProblem, validDeliveryQuantity } from "./parseList.js";
 import { readDelivery, readMenuPhoto } from "./api.js";
@@ -364,7 +364,7 @@ export function StockDelivery({ state, update, onClose }) {
   const [saving, setSaving] = useState(false);
   const counted = state.products
     .filter((p) => p.trackStock !== false)
-    .filter((p) => `${p.name} ${p.category}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .filter((p) => matchText(`${p.name} ${p.category}`, query))
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   const invalid = Object.values(qty).some((v) => v !== "" && !validDeliveryQuantity(v));
   const items = Object.entries(qty)

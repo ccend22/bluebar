@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useConfirm } from "./ConfirmDialog.jsx";
-import { bill, isStaff, money } from "./domain.js";
+import { bill, isStaff, matchText, money } from "./domain.js";
 import { Empty, Icon, Search } from "./components.jsx";
 import { ChoiceField } from "./ChoiceField.jsx";
 import { WaiterPatternEditor } from "./PatternPad.jsx";
@@ -51,7 +51,7 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
   };
   // "Menaxheri" is the manager's own orders, not staff: they sign in with their own account.
   const team = state.waiters.filter((w) => !w.deleted && isStaff(w));
-  const shown = team.filter((w) => w.name.toLocaleLowerCase("sq").includes(query.trim().toLocaleLowerCase("sq")));
+  const shown = team.filter((w) => matchText(w.name, query));
   const active = shown.filter((w) => w.active), inactive = shown.filter((w) => !w.active);
   const noPin = team.filter((w) => w.active && !w.hasPin);
   const roomOptions = [{ value: "", label: "Të gjitha sallat" }, ...rooms.map((a) => ({ value: a, label: a }))];
