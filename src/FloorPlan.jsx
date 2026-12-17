@@ -44,7 +44,7 @@ function chairs(t, wide) {
   ];
 }
 
-function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isSelected, onSelect, onChange, onGhost, onGrip, others }) {
+function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isSelected, onSelect, onChange, onGhost, onGrip, onRemove, others }) {
   // While a table (or its handle) is held it follows the pointer on its own, without redrawing
   // the room; it is handed over when let go, or glides back if the spot was taken.
   const [live, setLive] = useState(null);
@@ -160,6 +160,20 @@ function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isS
       </div>
       {editing && isSelected && (
         <>
+          {/* Red ×: the chosen table goes straight away (a table with an open order can't). */}
+          {onRemove && !t.lines.length && (
+            <button
+              type="button"
+              className="fp-handle fp-remove"
+              style={{ transform: `rotate(${-t.rotation}deg)` }}
+              aria-label={`Hiq ${tableName(t)}`}
+              title="Hiqe tavolinën"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => (e.stopPropagation(), onRemove(t))}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          )}
           <button
             type="button"
             className="fp-handle fp-rotate"
@@ -216,7 +230,7 @@ function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isS
 // objects: the room's walls, doors, plants… (FloorObjects.jsx), under the tables; material: the
 // floor when no photo floor is laid. While editing, selectedObject / onSelectObject /
 // onObjectChange(id, patch) arrange them the way tables are; onObjectCopy(id) on a double click.
-export function FloorPlan({ tables, waiters = [], reservations, look = "3d", texture, material, floorColor, objects = [], changedObjects, editing, drafted, selected, onSelectTable, onLayoutChange, selectedObject, onSelectObject, onObjectChange, onObjectCopy }) {
+export function FloorPlan({ tables, waiters = [], reservations, look = "3d", texture, material, floorColor, objects = [], changedObjects, editing, drafted, selected, onSelectTable, onLayoutChange, onRemoveTable, selectedObject, onSelectObject, onObjectChange, onObjectCopy }) {
   // The block a dragged table is aiming at: green if free, red if taken.
   const [ghost, setGhost] = useState(null);
   // The lines a moving object lined up with (FloorObjects.jsx snapPosition).
@@ -303,6 +317,7 @@ export function FloorPlan({ tables, waiters = [], reservations, look = "3d", tex
             onChange={onLayoutChange}
             onGhost={ghostAndGrip}
             onGrip={setGrip}
+            onRemove={onRemoveTable}
           />
         ))}
         {!tables.length && (

@@ -136,6 +136,54 @@ function PhotoButton({ label, kind, busy, onDrawn, onError, setBusy }) {
 // until the changes are confirmed, all at once, or thrown away.
 // tables: the room's active tables, drawn as drafted. draft: the changes, by table id (whole
 // table.save rows); onDraft(id, patch) adds to them.
+// The venue's rooms as cards, one to pick; in the editor, the last card makes a new one.
+export function RoomBar({ rooms, current, onPick, naming = null, setNaming, onAdd, onDelete }) {
+  return (
+    <div className="room-bar" role="tablist" aria-label="Sallat e lokalit">
+      {rooms.map((r) => (
+        <span key={r.name} className={`room-card-wrap ${onDelete && r.name === current ? "deletable" : ""}`}>
+          <button type="button" role="tab" aria-selected={r.name === current} className="room-card" onClick={() => onPick(r.name)}>
+            <span className="room-card-icon" aria-hidden="true"><Icon name="tables" size={18} /></span>
+            <span className="room-card-text">
+              <strong>{r.name}</strong>
+              <small>{r.note ?? (r.count ? `${r.count} tavolina` : "Pa tavolina ende")}</small>
+            </span>
+          </button>
+          {onDelete && r.name === current && (
+            <button type="button" className="room-card-delete" aria-label={`Fshi sallën ${r.name}`} title="Fshi sallën" onClick={() => onDelete(r.name)}>
+              <Icon name="trash" size={15} />
+            </button>
+          )}
+        </span>
+      ))}
+      {onAdd && (naming === null ? (
+        <button type="button" className="room-card room-card-add" onClick={() => setNaming("")}>
+          <span className="room-card-icon" aria-hidden="true"><Icon name="plus" size={18} /></span>
+          <span className="room-card-text"><strong>Sallë e re</strong><small>Tarracë, kat, VIP…</small></span>
+        </button>
+      ) : (
+        <form className="room-card room-card-form" onSubmit={(e) => (e.preventDefault(), onAdd())}>
+          <input
+            autoFocus
+            aria-label="Emri i sallës së re"
+            placeholder="Emri i sallës, p.sh. Tarraca"
+            maxLength={40}
+            value={naming}
+            onChange={(e) => setNaming(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setNaming(null)}
+          />
+          <button type="submit" className="primary" disabled={!naming.trim()}>
+            <Icon name="plus" size={16} /> Shto sallën
+          </button>
+          <button type="button" className="icon-button" aria-label="Anulo" onClick={() => setNaming(null)}>
+            <Icon name="close" size={16} />
+          </button>
+        </form>
+      ))}
+    </div>
+  );
+}
+
 export function RoomEditor({ state, tables: allTables, update, notify, refresh, selected, onSelect, draft, onDraft, room: changes, dirty, onSave, onDone, area, onRoom }) {
   const confirm = useConfirm();
   const removeTable = async (table) => {
@@ -152,11 +200,14 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
     else changes.setRemoved((removed) => ({ ...removed, [table.id]: true }));
     onSelect(null);
   };
-  // Rooms of their own: the room being arranged, and only its tables.
-  const separate = (changes.floor.separate ?? state.separateRooms) === true;
-  const zones = [...new Set(allTables.map((x) => x.area))].sort((a, b) => a.localeCompare(b, "sq"));
+  // Every room is its own floor: the room being arranged, and only its tables. A room just
+  // named ("+ Sallë tjetër") has no tables yet: it lives here until its first one.
+  const [naming, setNaming] = useState(null);
+  const [newRoom, setNewRoom] = useState(null);
+  // In the order they were made (by their first table); a room just named comes last.
+  const zones = [...new Set([...[...allTables].sort((a, b) => (a.id < 0) - (b.id < 0) || Math.abs(a.id) - Math.abs(b.id)).map((x) => x.area), ...(newRoom ? [newRoom] : [])])];
   const room = zones.includes(area) ? area : zones[0];
-  const tables = separate ? allTables.filter((x) => x.area === room) : allTables;
+  const tables = allTables.filter((x) => x.area === room);
   const [saving, setSaving] = useState(false);
   // Yellow on the plan: tables changed or new since the last "Ruaj".
   const drafted = [...Object.keys(draft).map(Number), ...Object.keys(changes.added).map(Number)];
@@ -216,14 +267,14 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
     setBusy(false);
   };
   useEffect(() => setDrawing((d) => (d?.kind === "table" ? null : d)), [selected]);
-  // The room's objects (walls, doors, plants…): only this room's when rooms are separate. Each
+  // The room's objects (walls, doors, plants…): this room's, and those from before rooms had their own. Each
   // change saves the whole list; a new one starts in the middle, chosen, ready to drag.
   const [objectId, setObjectId] = useState(null);
   // Objects are part of the room's draft: changed here, saved with "Ruaj".
   const allObjects = changes.objects ?? state.floorObjects ?? [];
   const savedObjects = new Map((state.floorObjects || []).map((o) => [o.id, JSON.stringify(o)]));
   const changedObjects = new Set(allObjects.filter((o) => savedObjects.get(o.id) !== JSON.stringify(o)).map((o) => o.id));
-  const objects = separate ? allObjects.filter((o) => o.area === room) : allObjects;
+  const objects = allObjects.filter((o) => !o.area || o.area === room);
   const obj = objects.find((o) => o.id === objectId);
   // One colour for several tables: the one they share, or none when they differ.
   const commonColor = (list, key) => new Set(list.map((table) => table[key] ?? null));
@@ -256,7 +307,7 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
     }) || { x: 50, y: 50 };
   };
   const addObject = async (kind, at) => {
-    const blank = newObject(kind, separate ? room : undefined);
+    const blank = newObject(kind, room);
     const fresh = { ...blank, ...(at || freeSpot(blank)) };
     const o = { ...fresh, ...(at && snapPosition(fresh, [])), guides: undefined };
     Object.assign(o, fitRoom(o));
@@ -315,6 +366,48 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
     onSelect(null);
     setObjectId(null);
   };
+  const switchRoom = (z) => {
+    onSelect(null);
+    setObjectId(null);
+    setUndo(null);
+    setLayout(0);
+    onRoom(z);
+  };
+  // A new room opens empty, ready for "Krijo 8 tavolina"; a name it already has just opens that one.
+  const addRoom = () => {
+    const name = (naming || "").trim();
+    setNaming(null);
+    if (!name) return;
+    const same = zones.find((z) => z.toLocaleLowerCase("sq") === name.toLocaleLowerCase("sq"));
+    if (!same) setNewRoom(name);
+    switchRoom(same || name);
+  };
+  // A whole room goes: its tables and objects, kept as a draft until "Ruaj" like any change.
+  // Never with an open order; a table with past invoices is only taken off the floor (its
+  // history stays), the others are deleted.
+  const deleteRoom = async (z) => {
+    const own = allTables.filter((x) => x.area === z);
+    if (own.some((x) => x.lines.length)) return notify(`Salla "${z}" ka tavolina me porosi të hapura: mbyllini ato fillimisht.`, "error");
+    const accepted = await confirm({
+      title: `Fshi sallën "${z}"?`,
+      description: own.length
+        ? `Hiqen ${own.length} ${own.length === 1 ? "tavolina" : "tavolinat"} dhe objektet e saj. Faturat e kaluara nuk preken. Ruhet kur shtypni "Ruaj".`
+        : "Salla është bosh. Ruhet kur shtypni \"Ruaj\".",
+      action: "Fshi sallën",
+      destructive: true,
+    });
+    if (!accepted) return;
+    const history = (id) => state.invoices.some((i) => i.table === id) || state.tickets.some((k) => k.table === id);
+    const drafts = own.filter((x) => x.id < 0).map((x) => x.id);
+    if (drafts.length) changes.setAdded((added) => Object.fromEntries(Object.entries(added).filter(([id]) => !drafts.includes(Number(id)))));
+    for (const x of own.filter((x) => x.id > 0)) {
+      if (history(x.id)) { if (!changes.toggled[x.id]) toggleTable(x.id); }
+      else changes.setRemoved((removed) => ({ ...removed, [x.id]: true }));
+    }
+    if (allObjects.some((o) => o.area === z)) saveObjects(allObjects.filter((o) => o.area !== z));
+    if (newRoom === z) setNewRoom(null);
+    switchRoom(zones.find((x) => x !== z) ?? null);
+  };
   const undoTidy = () => {
     changes.setAdded(undo.added);
     for (const [id, at] of Object.entries(undo.at)) onDraft(Number(id), at);
@@ -357,24 +450,6 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
             Zhbëj
           </button>
         )}
-        {separate && zones.length > 1 && (
-          <div className="tabs room-zones" role="group" aria-label="Salla që po ndryshoni">
-            {zones.map((z) => (
-              <button key={z} type="button" aria-pressed={room === z} onClick={() => (onSelect(null), onRoom(z))}>{z}</button>
-            ))}
-          </div>
-        )}
-        {/* Retired: one room for every zone. Only a venue that had it on still sees it, to turn it off. */}
-        {state.separateRooms === true && (
-          <label className="room-split">
-            <input
-              type="checkbox"
-              checked={separate}
-              onChange={(e) => setFloor("separate", e.target.checked, true)}
-            />
-            Çdo zonë sallë më vete
-          </label>
-        )}
         {/* How everyone sees the room on Tavolinat. */}
         <div className="tabs room-look" role="group" aria-label="Pamja e sallës">
           {[["3d", "3D"], ["flat", "E thjeshtë"]].map(([value, label]) => (
@@ -394,6 +469,17 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
           </button>
         </div>
       </div>
+      {zones.length > 0 && (
+        <RoomBar
+          rooms={zones.map((z) => ({ name: z, count: allTables.filter((x) => x.area === z).length }))}
+          current={room}
+          onPick={switchRoom}
+          naming={naming}
+          setNaming={setNaming}
+          onAdd={addRoom}
+          onDelete={deleteRoom}
+        />
+      )}
       {inactive.length > 0 && (
         <div className="room-edit-inactive">
           <span>Jo në sallë:</span>
@@ -419,6 +505,8 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
           selected={selected}
           onSelectTable={(x) => onSelect(x?.id ?? null)}
           onLayoutChange={onDraft}
+          // A table just added (not saved yet) goes at once; a saved one asks first.
+          onRemoveTable={(x) => (x.id < 0 ? (changes.setAdded(({ [x.id]: _, ...rest }) => rest), onSelect(null)) : removeTable(x))}
           material={material}
           floorColor={floorColor}
           objects={objects}

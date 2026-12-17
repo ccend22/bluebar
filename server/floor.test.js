@@ -30,7 +30,10 @@ test("the room fills up without two tables ever sharing space, then says it is f
   }
   assert.match(full, /Nuk ka më vend/);
   assert.ok(state.tables.length > seeded + 10, "the free space is used");
-  assert.deepEqual(collisions(state.tables), []);
+  // Every room is its own floor: tables only share space with tables of the same room.
+  assert.deepEqual(collisions(state.tables.filter((t) => t.area === "Salla")), []);
+  // A full Salla still leaves the other room its own floor.
+  assert.ok(applyCommand(state, "table.save", { area: "Tarraca", shape: "Rreth" }).state.tables.length > state.tables.length);
 });
 
 test("auto-arrange moves only the tables that clash, onto free cells", () => {
@@ -85,4 +88,15 @@ test("spread sets the tables over the whole room, evenly, never two in one place
     assert.equal(Object.keys(packed).length, 30);
     assert.deepEqual(collisions(many.map((t) => ({ ...t, ...packed[t.id] }))), []);
   }
+});
+
+test("deleting a room's tables frees the waiters and tills that were given it", () => {
+  let state = initialState();
+  const terrace = state.tables.filter((t) => t.area === "Tarraca");
+  const waiter = state.waiters.find((w) => !w.deleted);
+  state = { ...state, waiters: state.waiters.map((w) => (w.id === waiter.id ? { ...w, area: "Tarraca" } : w)), pointsOfSale: [{ ...state.pointsOfSale[0], areas: ["Tarraca"] }] };
+  const next = applyCommand(state, "room.save", { remove: terrace.map((t) => t.id) }).state;
+  assert.equal(next.tables.filter((t) => t.area === "Tarraca").length, 0);
+  assert.equal(next.waiters.find((w) => w.id === waiter.id).area, null);
+  assert.deepEqual(next.pointsOfSale[0].areas, []);
 });

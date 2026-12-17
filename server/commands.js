@@ -1159,8 +1159,8 @@ export function applyCommand(state, type, payload, actor = null) {
       const slot = existing
         ? null
         : firstOpenSlot(
-            // With rooms of their own, only the new table's own room counts.
-            state.tables.filter((t) => t.active && (!state.separateRooms || t.area === area)),
+            // Every room is its own floor: only the new table's own room counts.
+            state.tables.filter((t) => t.active && t.area === area),
             { shape: shapeValue, width: p.width ?? defaultWidth, height: p.height ?? defaultHeight, rotation: 0 },
           );
       if (!existing && !slot && p.posX === undefined) fail("Nuk ka më vend në sallë: lëvizni ose zvogëloni disa tavolina.");
@@ -1219,6 +1219,18 @@ export function applyCommand(state, type, payload, actor = null) {
       for (const id of remove) run("table.delete", { id });
       if (p.objects !== undefined) run("floor.objects", { objects: p.objects });
       if (s === state) fail("Nuk ka ndryshime për t'u ruajtur.");
+      // A room that had tables on the floor and has none now was deleted: whoever was
+      // given it (a waiter, a till, a station) goes back to every room.
+      const rooms = (x) => new Set(x.tables.filter((t) => t.active).map((t) => t.area));
+      const was = rooms(state), now = rooms(s);
+      const gone = (a) => was.has(a) && !now.has(a);
+      if ([...was].some(gone))
+        s = {
+          ...s,
+          waiters: s.waiters.map((w) => (gone(w.area) ? { ...w, area: null } : w)),
+          pointsOfSale: s.pointsOfSale.map((k) => (k.areas.some(gone) ? { ...k, areas: k.areas.filter((a) => !gone(a)) } : k)),
+          stations: (s.stations || []).map((x) => (x.areas?.some(gone) ? { ...x, areas: x.areas.filter((a) => !gone(a)) } : x)),
+        };
       next = s;
       break;
     }

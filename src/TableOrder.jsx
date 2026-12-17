@@ -94,7 +94,9 @@ export function TableOrder({
       : foreign
         ? `Kjo tavolinë është e ${owner?.name || "një kolegu"}. Merreni përsipër për të shtuar produkte.`
         : "";
-  const qtyOf = new Map(table.lines.map((l) => [l.id, l.qty]));
+  // How many of each product the table has, over all its lines (a note or course makes a line of its own).
+  const qtyOf = new Map();
+  for (const l of table.lines) qtyOf.set(l.id, (qtyOf.get(l.id) || 0) + l.qty);
   const fresh = (l) => l.qty - (l.sent || 0);
   const pending = table.lines.reduce((s, l) => s + fresh(l), 0);
   // What "Dërgo" sends now; what waits (on hold, or a course not started yet).
@@ -222,9 +224,12 @@ export function TableOrder({
                 const qty = qtyOf.get(p.id) || 0;
                 const off = p.available === false;
                 const out = off || available(p) <= 0;
+                // The minus takes the last unit not yet sent; if all went, the last one (a cancellation slip).
+                const lines = table.lines.filter((l) => l.id === p.id);
+                const last = lines.findLast((l) => fresh(l) > 0) || lines.at(-1);
                 return (
+                  <div key={p.id} className={`menu-tile-wrap ${qty ? "in-order" : ""}`}>
                   <button
-                    key={p.id}
                     className={`menu-tile ${qty ? "in-order" : ""}`}
                     disabled={!canAdd || out}
                     aria-label={`Shto ${p.name}, ${money(p.price)}${qty ? `, ${qty} në porosi` : ""}`}
@@ -237,14 +242,26 @@ export function TableOrder({
                     )}
                     <span className="menu-tile-name">{p.name}</span>
                     <span className="menu-tile-price">{off ? "Jo në dispozicion" : out ? "Pa stok" : money(p.price)}</span>
-                    {qty > 0 ? (
-                      <span className="menu-tile-qty" key={qty}>{qty}</span>
-                    ) : (
+                    {qty === 0 && (
                       <span className="menu-tile-add" aria-hidden="true">
                         <Icon name="plus" size={14} />
                       </span>
                     )}
                   </button>
+                  {/* In the order: a strip of its own under the card, − count +, each part a full
+                      thumb wide and apart from the card, so a minus never lands on an add. */}
+                  {qty > 0 && (
+                    <div className="menu-tile-stepper">
+                      <button type="button" className="menu-tile-minus" aria-label={`Hiq një ${p.name}`} disabled={!canAdd || !last} onClick={() => remove(last)}>
+                        <Icon name="minus" size={20} />
+                      </button>
+                      <span className="menu-tile-qty" key={qty} aria-live="polite">{qty}</span>
+                      <button type="button" className="menu-tile-plus" aria-label={`Shto një ${p.name}`} disabled={!canAdd || out} onClick={() => add(p.id)}>
+                        <Icon name="plus" size={20} />
+                      </button>
+                    </div>
+                  )}
+                  </div>
                 );
               })}
             </div>

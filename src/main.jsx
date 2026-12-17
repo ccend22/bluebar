@@ -25,7 +25,7 @@ import { ConfigCheck } from "./StationSetup.jsx";
 import { OrderHistory } from "./OrderHistory.jsx";
 import { PaymentForm, RefundForm } from "./PaymentDialog.jsx";
 import { FloorPlan } from "./FloorPlan.jsx";
-import { RoomEditor } from "./RoomEditor.jsx";
+import { RoomBar, RoomEditor } from "./RoomEditor.jsx";
 import { arrange, collisions } from "./floorGeometry.js";
 import { ChoiceField } from "./ChoiceField.jsx";
 import { Reports } from "./Reports.jsx";
@@ -537,9 +537,8 @@ function App({ user, onLogout, onUserChange }) {
   const activeTables = state.tables.filter((t) => t.active),
     areas = [
       "Të gjitha",
-      ...[...new Set(activeTables.map((t) => t.area))].sort((a, b) =>
-        a.localeCompare(b, "sq"),
-      ),
+      // In the order the rooms were made (their first table), as in the room editor.
+      ...new Set([...activeTables].sort((a, b) => a.id - b.id).map((t) => t.area)),
     ];
   // The floor plan shows the unsaved draft (shape, size, position) as if it were saved.
   // The room as drafted: tables taken out or put back, deleted ones gone, new ones added.
@@ -548,13 +547,9 @@ function App({ user, onLogout, onUserChange }) {
     ...Object.values(roomAdded),
   ];
   // Tables (by id) that claim a cell another table also claims.
-  // Rooms of their own (the manager's choice): every zone is its own room, shown one at a time,
-  // and tables only clash with tables in the same room.
-  const separateRooms = state.separateRooms === true;
-  const room = separateRooms ? (areas.includes(area) && area !== "Të gjitha" ? area : areas[1]) : area;
-  const floorClashes = [
-    ...new Set((separateRooms ? areas.slice(1).flatMap((a) => collisions(floorTables.filter((t) => t.area === a))) : collisions(floorTables)).flat()),
-  ];
+  // Every room is its own floor, shown one at a time; tables only clash with tables in the same room.
+  const room = areas.includes(area) && area !== "Të gjitha" ? area : areas[1];
+  const floorClashes = [...new Set(areas.slice(1).flatMap((a) => collisions(floorTables.filter((t) => t.area === a))).flat())];
   const table = activeTables.find((t) => t.id === selected),
     occupied = activeTables.filter((t) => t.lines.length).length;
   // Today's reservations by table, written on the floor.
@@ -1229,7 +1224,7 @@ function App({ user, onLogout, onUserChange }) {
                   update={update}
                   notify={notify}
                   refresh={database.refresh}
-                  area={room}
+                  area={area}
                   onRoom={setArea}
                   selected={floorSelected}
                   onSelect={setFloorSelected}
@@ -1270,25 +1265,17 @@ function App({ user, onLogout, onUserChange }) {
                   >
                       <div className="toolbar floor-toolbar">
                         {/* One room only (a waiter given one, or a venue with one): nothing to filter. */}
-                        <div className="tabs" aria-label="Filtro zonën" hidden={areas.length <= 2}>
-                          {(separateRooms ? areas.slice(1) : areas).map((a) => (
-                            <button
-                              key={a}
-                              aria-pressed={room === a}
-                              onClick={() => setArea(a)}
-                            >
-                              {a}
-                              {a !== "Të gjitha" && (
-                                <span>
-                                  {
-                                    activeTables.filter((t) => t.area === a)
-                                      .length
-                                  }
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
+                        {areas.length > 2 && (
+                          <RoomBar
+                            rooms={areas.slice(1).map((a) => {
+                              const here = activeTables.filter((t) => t.area === a);
+                              const busy = here.filter((t) => t.lines.length).length;
+                              return { name: a, note: `${here.length} tavolina${busy ? ` · ${busy} të zëna` : ""}` };
+                            })}
+                            current={room}
+                            onPick={setArea}
+                          />
+                        )}
                         <div className="floor-toolbar-end">
                         <ChoiceField
                           compact
@@ -1345,7 +1332,7 @@ function App({ user, onLogout, onUserChange }) {
                           texture={state.floorTexture}
                           material={state.floorMaterial}
                           floorColor={state.floorColor}
-                          objects={(state.floorObjects || []).filter((o) => !separateRooms || o.area === room)}
+                          objects={(state.floorObjects || []).filter((o) => !o.area || o.area === room)}
                           editing={false}
                           selected={selected}
                           onSelectTable={(t) => t && selectTable(t)}
