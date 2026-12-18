@@ -2390,3 +2390,27 @@ test("the manager can look at a waiter's PIN; waiters can't, and each look is lo
     await t.close();
   }
 });
+
+test("a waiter is told plainly: wrong PIN with the tries left, then the lock and the way out", async () => {
+  const t = await setup();
+  try {
+    const tryPin = () => t.waiterLogin(1, "111111");
+    const first = await tryPin(1);
+    assert.equal(first.statusCode, 401);
+    assert.equal(first.json().error, "PIN-i nuk është i saktë.");
+    assert.match((await tryPin(2)).json().error, /Edhe 3 prova/);
+    await tryPin(3);
+    assert.match((await tryPin(4)).json().error, /Edhe 1 provë/);
+    assert.match((await tryPin(5)).json().error, /u bllokua\. Provoni pas 15 minutash/);
+    // Locked: even the right PIN says so, not "wrong PIN".
+    const right = await t.waiterLogin(1, "482913");
+    assert.equal(right.statusCode, 401);
+    assert.match(right.json().error, /u bllokua.*menaxheri vendos një PIN të ri/);
+    // A new PIN from the manager lifts the lock at once.
+    const cookie = t.cookieOf(await t.managerLogin());
+    assert.equal((await t.call("PUT", "/api/accounts/waiters/1/pin", { cookie, body: { pin: "620417" } })).statusCode, 200);
+    assert.equal((await t.waiterLogin(1, "620417")).statusCode, 200);
+  } finally {
+    await t.close();
+  }
+});

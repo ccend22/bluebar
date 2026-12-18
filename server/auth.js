@@ -120,7 +120,7 @@ const reserve = async (pool, waiterId, username) =>
        WHERE ((a.role = 'waiter' AND a.waiter_id = $1) OR (a.role = 'manager' AND lower(a.username) = lower($2)))
          AND a.active AND (a.locked_until IS NULL OR a.locked_until <= now())
          AND (a.role = 'manager' OR EXISTS (SELECT 1 FROM bluebar.waiters w WHERE w.id = a.waiter_id AND w.active))
-       RETURNING a.id, a.secret_hash, a.pattern_hash`,
+       RETURNING a.id, a.secret_hash, a.pattern_hash, a.failed_attempts`,
       [waiterId, username],
     )
   ).rows[0];
@@ -160,7 +160,7 @@ async function sharedPin(pool, ids, who) {
 export async function loginWaiterPattern(pool, { waiterId, pattern }) {
   const a = await reserve(pool, waiterId, null);
   const ok = await verifySecret(validPattern(pattern) ? patternSecret(pattern) : "invalid", a?.pattern_hash ?? (await decoyHash()));
-  if (!a || !a.pattern_hash || !ok) throw bad();
+  if (!a || !a.pattern_hash || !ok) throw await waiterRefusal(pool, waiterId, a?.pattern_hash ? a : null, "Pattern-i");
   await clear(pool, a.id);
   return a.id;
 }
@@ -179,10 +179,25 @@ export async function setWaiterPattern(pool, waiterId, pattern) {
   await pool.query("DELETE FROM bluebar.sessions WHERE account_id = $1", [r.rows[0].id]);
   await pool.query("UPDATE bluebar.control SET revision = revision + 1 WHERE id = 1");
 }
+// A waiter who picked their name is told plainly what went wrong: a wrong PIN (and how many
+// tries are left), or a lock and for how long, with the way out. The lock itself is unchanged.
+const LIMIT = 5;
+async function waiterRefusal(pool, waiterId, a, what) {
+  if (a && a.failed_attempts < LIMIT) {
+    const left = LIMIT - a.failed_attempts;
+    return new AppError(`${what} nuk është i saktë.${left <= 3 ? ` Edhe ${left} ${left === 1 ? "provë" : "prova"}, pastaj hyrja bllokohet për 15 minuta.` : ""}`, 401);
+  }
+  const lock = (await pool.query(
+    "SELECT ceil(extract(epoch FROM locked_until - now()) / 60)::int AS minutes FROM bluebar.accounts WHERE waiter_id = $1 AND locked_until > now()",
+    [waiterId],
+  )).rows[0];
+  if (!lock) return bad();
+  return new AppError(`Shumë prova të gabuara: hyrja u bllokua. Provoni pas ${Math.max(1, lock.minutes)} ${lock.minutes > 1 ? "minutash" : "minute"}, ose menaxheri vendos një PIN të ri te Cilësimet → Kamarierët.`, 401);
+}
 export async function loginWaiter(pool, { waiterId, pin }) {
   const a = await reserve(pool, waiterId, null);
   const ok = await verifySecret(pin, a?.secret_hash ?? (await decoyHash()));
-  if (!a || !ok) throw bad();
+  if (!a || !ok) throw await waiterRefusal(pool, waiterId, a, "PIN-i");
   await clear(pool, a.id);
   return a.id;
 }
