@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { addItem, bill, managerWaiter, MANAGER_WAITER, checkout, closeShift, waiterTakings, COURSES, DENOMINATIONS, drawer, findLine, lineDetails, newLineKey, pendingUnits, posOf, readDetails, reservationClash, reservationTime, routeStation, shiftFor, tableName, tableShift, unitPrice, withOpenShift } from "../src/domain.js";
-import { openSpot, rectOf, sizeFor } from "../src/floorGeometry.js";
+import { objectSpaces, openSpot, rectOf, sizeFor } from "../src/floorGeometry.js";
 // Why stock changes by hand. Losses are counted as such in the reports.
 export const LOSSES = ["Humbje", "Thyerje", "Skadim"];
 export const STOCK_REASONS = [...LOSSES, "Korrigjim numërimi", "Konsum i brendshëm"];
@@ -74,9 +74,10 @@ const printerHost = (v) => {
   return host;
 };
 // A new table lands on the first free block of cells (same geometry the floor plan
-// uses), so tables added one after another fill the room instead of piling up.
-function firstOpenSlot(tables, table) {
-  return openSpot(table, tables.map((t) => rectOf(t)));
+// uses), so tables added one after another fill the room instead of piling up, clear of
+// the room's objects (walls, plants, the counter…).
+function firstOpenSlot(tables, table, objects) {
+  return openSpot(table, [...tables.map((t) => rectOf(t)), ...objectSpaces(objects)]);
 }
 const TABLE_SHAPES = ["Rreth", "Katror", "Drejtkëndësh", "Bar", "Oval"];
 const shape = (v) => {
@@ -1162,6 +1163,7 @@ export function applyCommand(state, type, payload, actor = null) {
             // Every room is its own floor: only the new table's own room counts.
             state.tables.filter((t) => t.active && t.area === area),
             { shape: shapeValue, width: p.width ?? defaultWidth, height: p.height ?? defaultHeight, rotation: 0 },
+            (state.floorStyle || "3d") === "3d" ? (state.floorObjects || []).filter((o) => !o.area || o.area === area) : [],
           );
       if (!existing && !slot && p.posX === undefined) fail("Nuk ka më vend në sallë: lëvizni ose zvogëloni disa tavolina.");
       // Its own name (optional, short enough for the floor plan); undefined keeps the old one.

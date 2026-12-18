@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "./components.jsx";
-import { roomBox } from "./floorGeometry.js";
+import { objectRect, roomBox } from "./floorGeometry.js";
 
 // What furnishes a room besides its tables (Menaxho sallën): walls and windows that divide it,
 // doors, plants, sofas, a counter, rugs and signs. Each is { id, kind, x, y, w, h, r, text?,
@@ -172,10 +172,8 @@ export const STEP_X = 100 / 8 / 4, STEP_Y = 100 / 5 / 4;
 // What an object covers on the floor, turned: in percent of the room's width and height
 // (the room is 1.6 times as wide as it is tall).
 export function boxOf(o) {
-  const a = ((o.r || 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-  const W = o.w * SQ, H = o.h;
-  const ew = (W * c + H * s) / SQ, eh = W * s + H * c;
-  return { l: o.x - ew / 2, c: o.x, r: o.x + ew / 2, t: o.y - eh / 2, m: o.y, b: o.y + eh / 2, ew, eh };
+  const { x, y, w: ew, h: eh } = objectRect(o);
+  return { l: x, c: o.x, r: x + ew, t: y, m: o.y, b: y + eh, ew, eh };
 }
 function snapAxis(centre, half, lines, step, tol) {
   let best = null;

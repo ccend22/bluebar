@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, MAX_SPAN, inRoom, rectFits, rectOf, roomBox, sizeFor, spanOf } from "./floorGeometry.js";
+import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, MAX_SPAN, inRoom, nearestFree, objectSpaces, rectFits, rectOf, roomBox, sizeFor, spanOf } from "./floorGeometry.js";
 import { bill, money, reservationTime, tableName } from "./domain.js";
 import { Icon } from "./components.jsx";
 import { floorAssetUrl } from "./api.js";
@@ -62,13 +62,16 @@ function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isS
   // A point on the tabletop's edge → the same point in the table's space.
   const ix = bar ? INSET.barX : INSET.table, iy = bar ? INSET.barTop : INSET.table, iy2 = bar ? INSET.barBottom : INSET.table;
   const onTable = (c) => ({ left: `${ix + (c.left * (100 - 2 * ix)) / 100}%`, top: `${iy + (c.top * (100 - iy - iy2)) / 100}%` });
-  // Apply a change only if the table's space stays in the room and clear of every other table;
-  // either way show that space (green / red) while the pointer is down.
-  const attempt = (patch, at = center) => {
+  // Apply a change only if the table's space stays in the room and clear of every other table
+  // and object; either way show that space (green / red) while the pointer is down. A table
+  // being moved (slide) slips to the nearest free place instead, when there is one close by.
+  const attempt = (patch, at = center, slide = false) => {
     const next = { ...saved, ...patch };
-    const where = inRoom(next, at);
+    let where = inRoom(next, at);
+    let ok = rectFits(rectOf(next, where), others);
+    const near = !ok && slide && nearestFree(next, where, others);
+    if (near) (where = near), (ok = true);
     const rect = rectOf(next, where);
-    const ok = rectFits(rect, others);
     onGhost({ ...rect, ok });
     liveRef.current = { patch: { ...patch, ...where }, ok };
     setLive(liveRef.current);
@@ -119,7 +122,7 @@ function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isS
       }}
       onPointerDown={drag((ev, canvas, from) => {
         const dx = ((ev.clientX - from.x) / canvas.width) * 100, dy = ((ev.clientY - from.y) / canvas.height) * 100;
-        attempt({}, { posX: center.posX + dx, posY: center.posY + dy });
+        attempt({}, { posX: center.posX + dx, posY: center.posY + dy }, true);
       })}
       role="button"
       tabIndex={0}
@@ -257,6 +260,8 @@ export function FloorPlan({ tables, waiters = [], reservations, look = "3d", tex
     return () => observer.disconnect();
   }, [editing]);
   const rects = tables.map((t) => ({ id: t.id, ...rectOf(t) }));
+  // Objects show (and so stand in the way) only in the 3D look.
+  const blocked = look === "3d" ? objectSpaces(objects) : [];
   return (
     <div className="floor-plan-viewport" ref={viewport} role="region" aria-label="Plani i tavolinave" tabIndex={0}>
       <div
@@ -317,7 +322,7 @@ export function FloorPlan({ tables, waiters = [], reservations, look = "3d", tex
             drafted={drafted?.has(t.id)}
             isSelected={selected === t.id}
             onSelect={(x) => (onSelectObject?.(null), onSelectTable(x))}
-            others={rects.filter((b) => b.id !== t.id)}
+            others={[...rects.filter((b) => b.id !== t.id), ...blocked]}
             onChange={onLayoutChange}
             onGhost={ghostAndGrip}
             onGrip={setGrip}

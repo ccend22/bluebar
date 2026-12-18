@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useConfirm } from "./ConfirmDialog.jsx";
-import { MAX_SPAN, inRoom, openSpot, rectFits, rectOf, roomBox, sizeFor, spanOf, spread } from "./floorGeometry.js";
+import { MAX_SPAN, inRoom, objectSpaces, openSpot, rectFits, rectOf, roomBox, sizeFor, spanOf, spread } from "./floorGeometry.js";
 import { tableName } from "./domain.js";
 import { deleteFloorAsset, drawFloorAsset, saveFloorAsset, setFloorTexture, setTableSprite } from "./api.js";
 import { shrink } from "./OnlineMenu.jsx";
@@ -230,7 +230,7 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
   const place = (patch, at = t) => {
     const next = { ...t, ...patch };
     const where = inRoom(next, at);
-    const others = tables.filter((x) => x.id !== t.id).map((x) => rectOf(x));
+    const others = [...tables.filter((x) => x.id !== t.id).map((x) => rectOf(x)), ...blocked];
     if (!rectFits(rectOf(next, where), others)) return notify("Nuk ka vend aty: lëvizni pak tavolinat përreth.", "error");
     onDraft(t.id, { ...patch, ...where });
   };
@@ -244,7 +244,7 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
   // A new table is a draft too: placed on the first free block, as the server would.
   const add = () => {
     const size = sizeFor("Katror", 1, 1);
-    const spot = openSpot({ shape: "Katror", ...size, rotation: 0 }, tables.map((x) => rectOf(x)));
+    const spot = openSpot({ shape: "Katror", ...size, rotation: 0 }, [...tables.map((x) => rectOf(x)), ...blocked]);
     if (!spot) return notify("Nuk ka më vend në sallë: lëvizni ose zvogëloni disa tavolina.", "error");
     const id = -Date.now();
     // Shown as the number the server will give it on "Ruaj" (the next after the highest).
@@ -275,10 +275,13 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
   const savedObjects = new Map((state.floorObjects || []).map((o) => [o.id, JSON.stringify(o)]));
   const changedObjects = new Set(allObjects.filter((o) => savedObjects.get(o.id) !== JSON.stringify(o)).map((o) => o.id));
   const objects = allObjects.filter((o) => !o.area || o.area === room);
+  // What tables must keep clear of: the objects the room shows (only in the 3D look).
+  const blocked = look === "3d" ? objectSpaces(objects) : [];
   const obj = objects.find((o) => o.id === objectId);
   // One colour for several tables: the one they share, or none when they differ.
   const commonColor = (list, key) => new Set(list.map((table) => table[key] ?? null));
-  const tableColors = (list) => [["tableColor", "Tavolina", "#774e38"], ["chairColor", "Karriget", "#343b45"]].map(([key, label, fallback]) => {
+  // The plain look draws no chairs: only the tables' colour there.
+  const tableColors = (list) => [["tableColor", "Tavolina", "#774e38"], ...(look === "3d" ? [["chairColor", "Karriget", "#343b45"]] : [])].map(([key, label, fallback]) => {
     const colors = commonColor(list, key);
     return <ColorControl key={key} label={label} fallback={fallback}
       color={colors.size === 1 ? colors.values().next().value : null} mixed={colors.size > 1}
@@ -359,7 +362,7 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
   const tidyRoom = () => {
     if (!undo) setUndo({ added: changes.added, at: Object.fromEntries(tables.filter((x) => x.id > 0).map((x) => [x.id, { posX: x.posX, posY: x.posY }])) });
     const fresh = tables.length ? [] : starter();
-    const moves = spread([...tables, ...fresh], layout);
+    const moves = spread([...tables, ...fresh], layout, blocked);
     setLayout(layout + 1);
     for (const x of tables) if (moves[x.id]) onDraft(x.id, moves[x.id]);
     if (fresh.length) changes.setAdded((added) => ({ ...added, ...Object.fromEntries(fresh.map((x) => [x.id, { ...x, ...moves[x.id] }])) }));
@@ -584,7 +587,7 @@ export function RoomEditor({ state, tables: allTables, update, notify, refresh, 
             {tables.length > 0 && (
               <section aria-labelledby="room-table-colors-title" className="room-colors-section">
                 <h3 id="room-table-colors-title">Ngjyrat e tavolinave</h3>
-                <p className="helper">Për të gjitha tavolinat e sallës. Klikoni një tavolinë ose objekt në plan për ngjyrën e vet.</p>
+                <p className="helper">Për të gjitha tavolinat e sallës. Klikoni një tavolinë{look === "3d" ? " ose objekt" : ""} në plan për ngjyrën e vet.</p>
                 {tableColors(tables)}
               </section>
             )}

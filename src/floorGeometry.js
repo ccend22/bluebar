@@ -69,6 +69,41 @@ const EPS = 0.01;
 const overlaps = (a, b) => a.x < b.x + b.w - EPS && b.x < a.x + a.w - EPS && a.y < b.y + b.h - EPS && b.y < a.y + a.h - EPS;
 export const rectFits = (r, taken) =>
   r.x >= -EPS && r.y >= -EPS && r.x + r.w <= 100 + EPS && r.y + r.h <= 100 + EPS && !taken.some((b) => overlaps(r, b));
+// What an object (FloorObjects.jsx: centre x, y and size w, h in percent, turned r degrees)
+// covers on the floor, turned: in percent of the room, which is 1.6 times as wide as it is deep.
+export function objectRect(o) {
+  const a = ((o.r || 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  const W = o.w * 1.6, H = o.h;
+  const w = (W * c + H * s) / 1.6, h = W * s + H * c;
+  return { x: o.x - w / 2, y: o.y - h / 2, w, h };
+}
+// The objects a table can't stand on or under, as spaces to keep clear like other tables'.
+// A table's body (top and chairs) must stay off them, while the strip of floor round it may
+// reach over (so a table can stand against a wall): so each object counts as its box less that
+// strip, which comes out "negative" for a thin wall; the overlap test still holds for it.
+// Rugs lie under tables: they don't count.
+export function objectSpaces(objects = []) {
+  const mx = ((1 - FILL) / 2) * CELL_W, my = ((1 - FILL) / 2) * CELL_H;
+  return objects.filter((o) => o.kind !== "rug").map((o) => {
+    const r = objectRect(o);
+    return { x: r.x + mx, y: r.y + my, w: r.w - 2 * mx, h: r.h - 2 * my };
+  });
+}
+// The free place nearest to where a table was let go (a quarter of a cell at a time, within
+// a cell of it), so a table dropped onto another or onto an object settles right beside it.
+export function nearestFree(t, at, taken) {
+  const { cols, rows } = footprint(t);
+  const hw = (cols * CELL_W) / 2, hh = (rows * CELL_H) / 2;
+  const sx = CELL_W / 4, sy = CELL_H / 4;
+  let best = null, bestDistance = CELL_H + EPS;
+  for (let dy = -4; dy <= 4; dy++)
+    for (let dx = -4; dx <= 4; dx++) {
+      const p = { posX: clamp(at.posX + dx * sx, hw, 100 - hw), posY: clamp(at.posY + dy * sy, hh, 100 - hh) };
+      const distance = Math.hypot((p.posX - at.posX) * 1.6, p.posY - at.posY);
+      if (distance < bestDistance && rectFits(rectOf(t, p), taken)) (bestDistance = distance), (best = p);
+    }
+  return best;
+}
 // The nearest centre that keeps a table of this footprint inside the room.
 export function inRoom(t, at) {
   const { cols, rows } = footprint(t);
@@ -166,10 +201,11 @@ function targets(n, variant) {
     return { posX: ((col + 0.5) * 100) / inRow, posY: ((row + 0.5) * 100) / rowCount };
   });
 }
-export function spread(tables, variant = 0) {
+// blocked: spaces no table may take (objectSpaces).
+export function spread(tables, variant = 0, blocked = []) {
   const list = [...tables].sort((a, b) => (a.number ?? a.id) - (b.number ?? b.id));
   const spots = targets(list.length, ((variant % LAYOUTS) + LAYOUTS) % LAYOUTS);
-  const taken = [];
+  const taken = [...blocked];
   const moves = {};
   list.forEach((t, i) => {
     const target = spots[i];
