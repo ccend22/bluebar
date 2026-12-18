@@ -238,20 +238,23 @@ export function FloorPlan({ tables, waiters = [], reservations, look = "3d", tex
   // Where the finger is while a table is being resized (it snaps by cells; this doesn't).
   const [grip, setGrip] = useState(null);
   const ghostAndGrip = (g) => (setGhost(g), g || setGrip(null));
-  // The room at the largest 16:10 that fits its space, measured rather than left to container
-  // queries (which some browsers stop repainting when a notice above pushes the room down).
+  // The room as 16:10, measured rather than left to container queries (which some browsers
+  // stop repainting when a notice above pushes the room down). On Tavolinat it spans the full
+  // width, like the bars above it, and scrolls down if that's taller than the screen; while
+  // editing it stays the largest 16:10 that fits, so every table is in reach.
   // --cell (one cell's width) sizes the lettering on the tables.
   const viewport = useRef(null);
   const [fit, setFit] = useState(null);
+  const fillWidth = !editing;
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const w = Math.floor(Math.min(width, height ? height * 1.6 : width));
+      const w = Math.floor(fillWidth || !height ? width : Math.min(width, height * 1.6));
       setFit((f) => (f?.w === w ? f : { w, h: Math.floor(w / 1.6) }));
     });
     observer.observe(viewport.current);
     return () => observer.disconnect();
-  }, []);
+  }, [fillWidth]);
   const rects = tables.map((t) => ({ id: t.id, ...rectOf(t) }));
   return (
     <div className="floor-plan-viewport" ref={viewport} role="region" aria-label="Plani i tavolinave" tabIndex={0}>

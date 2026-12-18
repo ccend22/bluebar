@@ -8461,3 +8461,8 @@ button.fin-card small svg { vertical-align: -2px; opacity: 0.6; }
 .st-key.st-pin-view b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13.5px; letter-spacing: 0.12em; }
 .st-key.st-pin-view.shown { background: #e6f0fc; color: var(--blue); }
 @media (pointer: coarse) { .st-key.st-pin-view { min-height: 40px; } }
+/* Tavolinat: the room spans the full width; when that's taller than the screen, its area
+   scrolls instead of cutting the bottom tables off. */
+@media screen and (min-width: 761px) {
+  .floor-app .floor > .floor-plan-viewport { overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
+}
