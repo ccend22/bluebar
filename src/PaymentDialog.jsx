@@ -14,7 +14,7 @@ const int = (v) => Math.max(0, Math.floor(Number(v) || 0));
 //   Ndaj në pjesë — one share (the bill split N ways, or any amount): the table stays open
 //     with what's left, and the invoice comes out with the last share;
 //   Sipas artikujve — "secili të vetën": the chosen items on an invoice of their own.
-// An optional tip rides on the payment. The server checks every amount again.
+// The server checks every amount again.
 export function PaymentForm({ table, initialMethod, fiscalEnabled, onCancel, onSubmit }) {
   const b = bill(table);
   const due = b.remaining;
@@ -24,18 +24,15 @@ export function PaymentForm({ table, initialMethod, fiscalEnabled, onCancel, onS
   const [share, setShare] = useState(String(Math.ceil(due / 2)));
   const [units, setUnits] = useState({});
   const [cardPart, setCardPart] = useState("");
-  const [tip, setTip] = useState("");
-  const [showTip, setShowTip] = useState(false);
-  // What this payment settles (before any tip).
+  // What this payment settles.
   const chosen = table.lines.filter((l) => units[l.key] > 0).map((l) => ({ ...l, qty: units[l.key], comp: 0 }));
   const everything = chosen.length && table.lines.every((l) => (units[l.key] || 0) >= l.qty - (l.comp || 0));
   const charge = mode === "full" ? due
     : mode === "split" ? Math.min(due, int(share))
     : everything ? due : bill({ lines: chosen, discount: table.discount }).due;
-  const tipValue = int(tip);
   const card = method === "Kartë" ? charge : method === "Mix" ? Math.min(charge, int(cardPart)) : 0;
   const cash = charge - card;
-  const cashDue = cash + (method === "Cash" ? tipValue : 0);
+  const cashDue = cash;
   // The cash handed over follows what's owed in cash until someone picks or types an amount;
   // after a pick, the first digit typed on the keypad starts over.
   const [typed, setTyped] = useState(null);
@@ -66,8 +63,8 @@ export function PaymentForm({ table, initialMethod, fiscalEnabled, onCancel, onS
     e.preventDefault();
     if (invalid) return;
     const payments = [
-      ...(card ? [{ method: "Kartë", amount: card, ...(method !== "Cash" && tipValue ? { tip: tipValue } : {}) }] : []),
-      ...(cash ? [{ method: "Cash", amount: cash, ...(method === "Cash" && tipValue ? { tip: tipValue } : {}) }] : []),
+      ...(card ? [{ method: "Kartë", amount: card }] : []),
+      ...(cash ? [{ method: "Cash", amount: cash }] : []),
     ];
     // Two submit buttons share this form; which one fired decides whether the sale is
     // fiscalized right away or left for later (Faturat → "Fiskalizo Faturën").
@@ -149,12 +146,6 @@ export function PaymentForm({ table, initialMethod, fiscalEnabled, onCancel, onS
             value={cardPart} onChange={(e) => setCardPart(e.target.value)} placeholder="p.sh. 500" />
           <p>Cash: <b>{money(cash)}</b></p>
         </div>
-      )}
-      {showTip ? (
-        <Field label="Bakshish (opsional, Lek)" name="tip" type="number" inputMode="numeric" min="0" step="1"
-          value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" />
-      ) : (
-        <button type="button" className="link-button payment-tip-add" onClick={() => setShowTip(true)}>+ Bakshish</button>
       )}
       {cashDue > 0 ? (
         <>
