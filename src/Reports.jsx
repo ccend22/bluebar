@@ -51,7 +51,7 @@ const AUDIT = {
   "menu.logoRemove": "Hoqi logon", "menu.translate": "Përktheu menunë", "menu.translationFix": "Korrigjoi një përkthim",
   "product.photo": "Ngarkoi foton e produktit", "product.photoRemove": "Hoqi foton e produktit",
   "fiscal.connect": "Lidhi fiskalizimin", "fiscal.disconnect": "Shkëputi fiskalizimin", "venue.network": "Ndryshoi rrjetin e lokalit",
-  "login.manager": "Ndryshoi hyrjen e menaxherit", "login.waiters": "Ndryshoi hyrjen e kamarierëve", "waiter.pin": "Ndryshoi PIN-in",
+  "login.manager": "Ndryshoi hyrjen e menaxherit", "login.waiters": "Ndryshoi hyrjen e kamarierëve", "waiter.pin": "Ndryshoi PIN-in", "waiter.pinView": "Pa PIN-in",
   "waiter.pattern": "Ndryshoi pattern-in", "account.me": "Ndryshoi llogarinë e vet", "print.pairing": "Lidhi kompjuterin e printimit",
   "print.key": "Krijoi çelës printimi", "print.test": "Provoi printerin", "print.reprint": "Printoi sërish",
 };

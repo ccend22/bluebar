@@ -66,6 +66,8 @@ const pattern = { type: "array", minItems: 4, maxItems: 9, items: { type: "integ
 const tokenMode = (token) => (token.startsWith("bb_test_") ? "test" : "live");
 const tokenHint = (token) => `${token.slice(0, token.indexOf("_", 3) + 1)}…${token.slice(-4)}`;
 
+// A waiter's sealed PIN opens only for that waiter in that business.
+const pinContext = (request, waiterId) => `${request.venue.schema_name}:waiter-pin:${waiterId}`;
 export function buildApp({
   pool,
   provider = "PostgreSQL",
@@ -135,6 +137,7 @@ export function buildApp({
     "PUT /api/venue/manager-login": "login.manager",
     "PUT /api/venue/login-mode": "login.waiters",
     "PUT /api/accounts/waiters/:id/pin": "waiter.pin",
+    "GET /api/accounts/waiters/:id/pin": "waiter.pinView",
     "PUT /api/accounts/waiters/:id/pattern": "waiter.pattern",
     "PUT /api/accounts/me": "account.me",
     "POST /api/print/pairing": "print.pairing",
@@ -1588,8 +1591,22 @@ export function buildApp({
       },
     },
     async (request) => {
-      await setWaiterPin(request.db, request.params.id, request.body.pin);
+      const { id } = request.params, { pin } = request.body;
+      await setWaiterPin(request.db, id, pin, secretKey ? seal(secretKey, pin, pinContext(request, id)) : null);
       return { ok: true };
+    },
+  );
+  // The manager looks at a waiter's PIN (Kamarierët → "Shfaq"); every look goes in the log.
+  app.get(
+    "/api/accounts/waiters/:id/pin",
+    { preValidation: session("manager"), schema: { params: { type: "object", properties: { id: { type: "integer", minimum: 1 } } } } },
+    async (request) => {
+      const { id } = request.params;
+      const row = (await request.db.query("SELECT pin_cipher FROM bluebar.accounts WHERE waiter_id = $1", [id])).rows[0];
+      try {
+        if (row?.pin_cipher && secretKey) return { pin: open(secretKey, row.pin_cipher, pinContext(request, id)) };
+      } catch {}
+      throw new AppError("Ky PIN është vendosur para se PIN-et të ruheshin për t'u parë. Vendosni një PIN të ri dhe do ta shihni këtu.", 404);
     },
   );
   // The signed-in manager's own name and PIN (Cilësimet → Llogaria juaj).

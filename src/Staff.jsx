@@ -4,7 +4,7 @@ import { bill, isStaff, matchText, money } from "./domain.js";
 import { Empty, Icon, Search } from "./components.jsx";
 import { ChoiceField } from "./ChoiceField.jsx";
 import { WaiterPatternEditor } from "./PatternPad.jsx";
-import { setWaiterPin } from "./api.js";
+import { getWaiterPin, setWaiterPin } from "./api.js";
 
 // Kamarierët, as cards: who they are, where they work (a room, or all), how they sign in,
 // and what they have on the floor now. StaffSettings edits (Cilësimet → Kamarierët);
@@ -35,6 +35,19 @@ function Floor({ state, w }) {
 export function StaffSettings({ state, update, notify, refresh, rooms, waiter, setWaiter }) {
   const [query, setQuery] = useState("");
   const [pinFor, setPinFor] = useState(null);
+  // PINs the manager chose to see, by waiter: shown until tapped again, or for 30 s at most.
+  const [seen, setSeen] = useState({});
+  const hidePin = (id) => setSeen(({ [id]: _, ...rest }) => rest);
+  const togglePin = async (w) => {
+    if (seen[w.id]) return hidePin(w.id);
+    try {
+      const { pin } = await getWaiterPin(w.id);
+      setSeen((s) => ({ ...s, [w.id]: pin }));
+      setTimeout(() => hidePin(w.id), 30000);
+    } catch (err) {
+      notify(err.message, "error");
+    }
+  };
   const [patternFor, setPatternFor] = useState(null);
   const [formKey, setFormKey] = useState(0);
   const dialog = useRef(null);
@@ -124,9 +137,21 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
               />
             </div>
           )}
-          <span className={`st-key ${w.hasPin ? "ok" : "missing"}`}>
-            <Icon name={w.hasPin ? "check" : "info"} size={14} /> {w.hasPin ? "PIN" : "Pa PIN"}
-          </span>
+          {w.hasPin ? (
+            <button
+              type="button"
+              className={`st-key ok st-pin-view ${seen[w.id] ? "shown" : ""}`}
+              aria-pressed={Boolean(seen[w.id])}
+              aria-label={seen[w.id] ? `Fshih PIN-in e ${w.name}` : `Shfaq PIN-in e ${w.name}`}
+              onClick={() => togglePin(w)}
+            >
+              <Icon name={seen[w.id] ? "eyeOff" : "eye"} size={15} /> PIN <b>{seen[w.id] || "••••••"}</b>
+            </button>
+          ) : (
+            <span className="st-key missing">
+              <Icon name="info" size={14} /> Pa PIN
+            </span>
+          )}
           <span className={`st-key ${w.hasPattern ? "ok" : ""}`}>
             <Icon name={w.hasPattern ? "check" : "close"} size={14} /> Pattern
           </span>
@@ -140,6 +165,7 @@ export function StaffSettings({ state, update, notify, refresh, rooms, waiter, s
               e.preventDefault();
               try {
                 await setWaiterPin(w.id, new FormData(e.currentTarget).get("pin"));
+                hidePin(w.id);
                 await refresh();
                 setPinFor(null);
                 notify("PIN-i u ruajt.");

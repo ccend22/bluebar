@@ -253,15 +253,16 @@ export async function loginWaiterByPin(pool, pin) {
   return matches[0];
 }
 
-export async function setWaiterPin(pool, waiterId, pin) {
+// cipher: the same PIN sealed with the server's key, so the manager can look at it later.
+export async function setWaiterPin(pool, waiterId, pin, cipher = null) {
   if (!validPin(pin)) throw new AppError("PIN-i duhet të ketë 6 shifra.");
   if (await taken(pool, pin, { except: await ownAccount(pool, waiterId) })) throw new AppError(TAKEN_PIN, 409);
   const r = await pool.query(
-    `INSERT INTO bluebar.accounts(role, waiter_id, secret_hash)
-     SELECT 'waiter', w.id, $2 FROM bluebar.waiters w WHERE w.id = $1
-     ON CONFLICT (waiter_id) DO UPDATE SET secret_hash = $2, shared_pin = false, failed_attempts = 0, locked_until = NULL
+    `INSERT INTO bluebar.accounts(role, waiter_id, secret_hash, pin_cipher)
+     SELECT 'waiter', w.id, $2, $3 FROM bluebar.waiters w WHERE w.id = $1
+     ON CONFLICT (waiter_id) DO UPDATE SET secret_hash = $2, pin_cipher = $3, shared_pin = false, failed_attempts = 0, locked_until = NULL
      RETURNING id`,
-    [waiterId, await hashSecret(pin)],
+    [waiterId, await hashSecret(pin), cipher],
   );
   if (!r.rows[0]) throw new AppError("Kamarieri nuk ekziston.", 404);
   await pool.query("DELETE FROM bluebar.sessions WHERE account_id = $1", [r.rows[0].id]);

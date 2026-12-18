@@ -54,6 +54,8 @@ export const loginWaiterPattern = (waiterId, pattern) => send("POST", "/auth/wai
 export const loginManager = (body) => send("POST", "/auth/manager-login", body);
 export const logout = () => send("POST", "/auth/logout");
 export const setWaiterPin = (id, pin) => send("PUT", `/accounts/waiters/${id}/pin`, { pin });
+// The manager looks at a waiter's PIN; the server logs each look.
+export const getWaiterPin = (id) => request(`/accounts/waiters/${id}/pin`);
 export const setWaiterPattern = (id, pattern) => send("PUT", `/accounts/waiters/${id}/pattern`, { pattern });
 
 export const fetchVenue = () => request("/venue");

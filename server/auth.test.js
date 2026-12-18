@@ -2362,3 +2362,31 @@ test("Menaxho sallën → Ruaj: every change of the room in one command, all or 
     await t.close();
   }
 });
+
+test("the manager can look at a waiter's PIN; waiters can't, and each look is logged", async () => {
+  const t = await setup({ secretKey: "test-secret-key-for-bluebar-tests" });
+  try {
+    const cookie = t.cookieOf(await t.managerLogin());
+    // Set before PINs were kept for viewing (setup hashes it only): it says to set a new one.
+    const old = await t.call("GET", "/api/accounts/waiters/1/pin", { cookie });
+    assert.equal(old.statusCode, 404);
+    assert.match(old.json().error, /PIN të ri/);
+    assert.equal((await t.call("PUT", "/api/accounts/waiters/1/pin", { cookie, body: { pin: "514276" } })).statusCode, 200);
+    const seen = await t.call("GET", "/api/accounts/waiters/1/pin", { cookie });
+    assert.equal(seen.statusCode, 200);
+    assert.deepEqual(seen.json(), { pin: "514276" });
+    // The new PIN still signs in; a waiter can't look at anyone's PIN.
+    const waiter = await t.waiterLogin(1, "514276");
+    assert.equal(waiter.statusCode, 200);
+    assert.equal((await t.call("GET", "/api/accounts/waiters/1/pin", { cookie: t.cookieOf(waiter) })).statusCode, 403);
+    assert.equal((await t.call("GET", "/api/accounts/waiters/1/pin")).statusCode, 401);
+    // The stored copy is sealed, not the PIN itself; the look is in the log.
+    const { rows } = await t.pool.query("SELECT pin_cipher FROM bluebar.accounts WHERE waiter_id = 1");
+    assert.ok(rows[0].pin_cipher.startsWith("v1.") && !rows[0].pin_cipher.includes("514276"));
+    const log = await t.pool.query("SELECT payload FROM bluebar.commands WHERE type = 'waiter.pinView'");
+    assert.equal(log.rows.length, 1);
+    assert.ok(!JSON.stringify(log.rows).includes("514276"));
+  } finally {
+    await t.close();
+  }
+});
