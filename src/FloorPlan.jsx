@@ -110,7 +110,7 @@ function FloorTable({ t: saved, look, waiter, reservation, editing, drafted, isS
       style={{
         left: `${center.posX}%`,
         top: `${center.posY}%`,
-        width: `${size.width}%`,
+        width: `calc(${size.width}% * var(--sx, 1))`,
         height: `${size.height}%`,
         transform: `translate(-50%, -50%) rotate(${t.rotation}deg)`,
         "--chair": `${chairWidth}%`,
@@ -238,30 +238,31 @@ export function FloorPlan({ tables, waiters = [], reservations, look = "3d", tex
   // Where the finger is while a table is being resized (it snaps by cells; this doesn't).
   const [grip, setGrip] = useState(null);
   const ghostAndGrip = (g) => (setGhost(g), g || setGrip(null));
-  // The room as 16:10, measured rather than left to container queries (which some browsers
-  // stop repainting when a notice above pushes the room down). On Tavolinat it spans the full
-  // width, like the bars above it, and scrolls down if that's taller than the screen; while
-  // editing it stays the largest 16:10 that fits, so every table is in reach.
-  // --cell (one cell's width) sizes the lettering on the tables.
+  // The room measured rather than left to container queries (which some browsers stop
+  // repainting when a notice above pushes the room down). On Tavolinat it spans the full width
+  // and as much height as fits, without scrolling; tables and objects are then narrowed by --sx
+  // so they keep their square shape while their places spread out. While editing it stays the
+  // largest 16:10 that fits (--sx 1), so the cells stay square under the finger.
+  // --cell (one square cell's side) sizes the lettering on the tables.
   const viewport = useRef(null);
   const [fit, setFit] = useState(null);
-  const fillWidth = !editing;
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const w = Math.floor(fillWidth || !height ? width : Math.min(width, height * 1.6));
-      setFit((f) => (f?.w === w ? f : { w, h: Math.floor(w / 1.6) }));
+      const h16 = Math.floor(Math.min(height || Infinity, width / 1.6));
+      const w = editing ? Math.floor(h16 * 1.6) : Math.floor(width);
+      setFit((f) => (f?.w === w && f?.h === h16 ? f : { w, h: h16, sx: Math.min(1, (h16 * 1.6) / w) }));
     });
     observer.observe(viewport.current);
     return () => observer.disconnect();
-  }, [fillWidth]);
+  }, [editing]);
   const rects = tables.map((t) => ({ id: t.id, ...rectOf(t) }));
   return (
     <div className="floor-plan-viewport" ref={viewport} role="region" aria-label="Plani i tavolinave" tabIndex={0}>
       <div
         className={`floor-plan ${look === "3d" ? "look-3d" : ""} ${editing ? "editing" : ""} ${tables.length ? "" : "is-empty"}`}
         style={{
-          ...(fit && { "--fit-w": `${fit.w}px`, "--fit-h": `${fit.h}px`, "--cell": `${fit.w / GRID_COLS}px` }),
+          ...(fit && { "--fit-w": `${fit.w}px`, "--fit-h": `${fit.h}px`, "--cell": `${(fit.h * 1.6) / GRID_COLS}px`, "--sx": fit.sx }),
           ...(look === "3d" && (texture
             ? { "--floor": `url("${floorAssetUrl(texture)}")`, "--floor-size": "25% 40%" }
             : { "--floor": floorLook(material).image, "--floor-size": floorLook(material).size,

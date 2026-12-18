@@ -305,7 +305,7 @@ export function FloorObject({ o: saved, color, changedColor, editing, isSelected
     <div
       ref={ref}
       className={`fp-object fo-${o.kind} ${isSelected ? "selected" : ""} ${color ? "has-object-color" : ""} ${changedColor ? "drafted-color" : ""} ${live && liveRef.current ? "dragging" : ""} ${live?.sizing ? "sizing" : ""}`}
-      style={{ left: `${o.x}%`, top: `${o.y}%`, width: `${o.w}%`, height: `${o.h}%`, transform: `translate(-50%, -50%) rotate(${o.r || 0}deg)`, "--object-color": color }}
+      style={{ left: `${o.x}%`, top: `${o.y}%`, width: `calc(${o.w}% * var(--sx, 1))`, height: `${o.h}%`, transform: `translate(-50%, -50%) rotate(${o.r || 0}deg)`, "--object-color": color }}
       role={editing ? "button" : undefined}
       tabIndex={editing ? 0 : undefined}
       aria-label={editing ? `${kind.name}${o.text ? `: ${o.text}` : ""}` : undefined}
