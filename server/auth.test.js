@@ -1635,14 +1635,6 @@ test("voice orders: Gemini hears, only orderable menu ids come back, and no key 
     assert.deepEqual(r.json(), { heard: "2 makiato, 1 sushi", items: [{ id: macchiato, qty: 3 }] });
     assert.equal(asked.mime, "audio/webm");
     assert.ok(!asked.products.some((p) => p.name === "Hidden"), "a counted product with no stock isn't offered");
-    // The same order written by hand on the screen: an image instead of a recording.
-    const hand = await t.call("POST", "/api/voice-order", { cookie, body: { image: audio, mime: "image/jpeg" } });
-    assert.equal(hand.statusCode, 200);
-    assert.deepEqual(hand.json().items, [{ id: macchiato, qty: 3 }]);
-    assert.equal(asked.mime, "image/jpeg");
-    assert.equal(asked.image, audio);
-    assert.equal((await t.call("POST", "/api/voice-order", { cookie, body: { image: audio, mime: "audio/webm" } })).statusCode, 400, "an image must say it is one");
-    assert.equal((await t.call("POST", "/api/voice-order", { cookie, body: { mime: "image/jpeg" } })).statusCode, 400, "nothing to read");
   } finally {
     await t.close();
   }

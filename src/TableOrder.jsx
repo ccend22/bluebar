@@ -3,8 +3,7 @@ import { bill, COURSES, money, pendingUnits, posOf, since, tableName } from "./d
 import { ChoiceField } from "./ChoiceField.jsx";
 import { VoicePanel, useRecorder } from "./VoiceOrder.jsx";
 import { parseOrder } from "./voice.js";
-import { voiceOrder, handOrder } from "./api.js";
-import { HandPad } from "./HandOrder.jsx";
+import { voiceOrder } from "./api.js";
 import { DepartmentTag, Empty, Field, Icon, Search } from "./components.jsx";
 import { OrderHistory } from "./OrderHistory.jsx";
 import { venueSlug } from "./api.js";
@@ -154,32 +153,6 @@ export function TableOrder({
       setAdding(false);
     }
   };
-  // Ordering in writing: the waiter writes on the phone as on a notepad; what's read goes
-  // straight into the order (not yet sent), then the order view shows it for "Dërgo".
-  const [writing, setWriting] = useState(false);
-  const [reading, setReading] = useState(false);
-  const [handError, setHandError] = useState("");
-  const readHand = async (image, clear) => {
-    setReading(true);
-    setHandError("");
-    try {
-      const r = await handOrder(image);
-      const found = r.items.map((x) => [state.products.find((p) => p.id === x.id), x.qty]).filter(([p]) => p && available(p) > 0);
-      if (!found.length) {
-        setHandError(r.heard ? `U lexua “${r.heard}”, por asnjë produkt i menusë. Shkruani emrin pak më qartë.` : "Shkrimi nuk u lexua. Shkruani pak më të madh dhe më qartë.");
-        return;
-      }
-      for (const [p, qty] of found) for (let n = 0; n < Math.min(qty, available(p)); n++) if (!(await add(p.id))) return;
-      clear();
-      setWriting(false);
-      notify(`U shtuan: ${found.map(([p, qty]) => `${qty} × ${p.name}`).join(", ")}. Shikojini dhe shtypni “Dërgo”.`);
-      if (!wide) setMode("summary");
-    } catch (e) {
-      setHandError(e.message);
-    } finally {
-      setReading(false);
-    }
-  };
   const tickets = state.tickets.filter((k) => k.table === table.id && !k.invoice && !k.cancelledAt && !k.void);
   // One chip per place preparing this order: its station (if stations are set up), else its department.
   const placeOf = (k) => (state.stations || []).find((x) => x.id === k.station)?.name || k.department;
@@ -203,7 +176,7 @@ export function TableOrder({
     update("order.remove", { tableId: table.id, productId: line.id, lineKey: line.key }, fresh(line) === 0 ? `1 × ${line.name} u anulua; reparti u njoftua.` : undefined);
   const product = (id) => state.products.find((p) => p.id === id);
   const menuView = (
-          <div className={`menu-view ${writing ? "writing" : ""}`}>
+          <div className="menu-view">
             <div className="menu-tools">
               <Search label="Kërko produkt" placeholder="Kërko në menu…" value={query} onChange={setQuery} />
               {canAdd && (
@@ -212,13 +185,7 @@ export function TableOrder({
                   {voice.recording && <span>Mbaro</span>}
                 </button>
               )}
-              {canAdd && (
-                <button type="button" className={`voice-mic hand-pen ${writing ? "listening" : ""}`} aria-pressed={writing} aria-label="Shkruaj porosinë me dorë" onClick={() => (setHandError(""), setWriting(!writing))}>
-                  <Icon name="edit" size={26} />
-                </button>
-              )}
             </div>
-            {writing && <HandPad busy={reading} error={handError} onRead={readHand} onClose={() => setWriting(false)} />}
             {voiceError && (
               <p className="voice-error" role="alert">
                 <Icon name="info" size={16} /> {voiceError}
